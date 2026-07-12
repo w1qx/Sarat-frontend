@@ -10,71 +10,37 @@ function fmt(n: number): string {
   return n.toLocaleString("ar-SA");
 }
 
-function TimelineStation({ data, isLast }: { data: YearData; isLast: boolean }) {
-  const [open, setOpen] = useState(false);
-
-  return (
-    <div className="flex-shrink-0 w-[200px] sm:w-[220px] relative">
-      {/* Connector line */}
-      {!isLast && (
-        <div className="absolute top-[18px] left-0 w-8 h-0.5 bg-border -translate-x-full" />
-      )}
-      <button
-        onClick={() => setOpen(!open)}
-        className="w-full text-right bg-white border border-border rounded-2xl p-4 hover:border-navy/20 transition-colors focus:outline-none focus:ring-2 focus:ring-navy/20"
-      >
-        <div className="flex items-center justify-between mb-3">
-          <span className="text-sm font-bold text-navy">
-            السنة {data.year}
-          </span>
-          <StatusBadge status={data.status} label={data.statusLabel} size="sm" />
-        </div>
-        <div className="space-y-2">
-          <div className="flex justify-between">
-            <span className="text-xs text-text-secondary">القسط</span>
-            <span className="text-sm font-semibold text-navy">
-              {fmt(data.installment)} ريال
-            </span>
-          </div>
-          <div className="flex justify-between">
-            <span className="text-xs text-text-secondary">المتبقي شهريًا</span>
-            <span
-              className={`text-sm font-bold ${
-                data.status === "danger"
-                  ? "text-danger"
-                  : data.status === "caution"
-                  ? "text-caution"
-                  : "text-safe"
-              }`}
-            >
-              {fmt(data.remaining)} ريال
-            </span>
-          </div>
-          <div className="flex justify-between">
-            <span className="text-xs text-text-secondary">الدين المتبقي</span>
-            <span className="text-sm text-navy">
-              {data.debtLeft === 0 ? "مسدد" : `${fmt(data.debtLeft)} ريال`}
-            </span>
-          </div>
-        </div>
-      </button>
-
-      {/* Detail card */}
-      {open && (
-        <div className="mt-2 bg-purple-light border border-purple/20 rounded-xl p-3 text-sm text-navy leading-relaxed animate-fade-in-up">
-          {data.explanation}
-        </div>
-      )}
-    </div>
-  );
+function getYearLabel(year: number): string {
+  switch (year) {
+    case 1:
+      return "السنة الأولى";
+    case 2:
+      return "السنة الثانية";
+    case 3:
+      return "السنة الثالثة";
+    case 4:
+      return "السنة الرابعة";
+    case 5:
+      return "السنة الخامسة";
+    default:
+      return `السنة ${year}`;
+  }
 }
 
 export default function AnalysisPage() {
   const { setStep } = useAppStore();
   const [activeTab, setActiveTab] = useState<"expected" | "worst">("expected");
   const [drawerOpen, setDrawerOpen] = useState(false);
+  const [selectedYearIndex, setSelectedYearIndex] = useState(0);
 
   const scenario = activeTab === "expected" ? expectedScenario : worstScenario;
+  const activeYearData = scenario.years[selectedYearIndex] || scenario.years[0];
+
+  // Reset selected year when switching scenario tabs to prevent out of bounds
+  const handleTabChange = (tab: "expected" | "worst") => {
+    setActiveTab(tab);
+    setSelectedYearIndex(0);
+  };
 
   return (
     <div className="flex-1 max-w-[1000px] mx-auto w-full px-4 py-6 space-y-6">
@@ -147,14 +113,14 @@ export default function AnalysisPage() {
 
       {/* Disclaimer */}
       <div className="bg-warm-bg border border-border rounded-xl px-4 py-3 text-sm text-text-secondary leading-relaxed">
-        هذه النتائج تقديرية وتوعوية، وتعتمد على البيانات التي أدخلتها وافتراضات اقتصادية قابلة للتغير. ولا تمثل موافقة ائتمانية أو توصية مالية ملزمة.
+        هذه النتائج تقديرية وتوعوية، وتعتمد على البيانات التي أدخلتها وافتراضات اقتصادية قابلة للتغير. ولا تمثل موافقة اائتمانية أو توصية مالية ملزمة.
       </div>
 
       {/* Scenario Tabs */}
       <div className="bg-white rounded-2xl border border-border overflow-hidden">
         <div className="flex border-b border-border">
           <button
-            onClick={() => setActiveTab("expected")}
+            onClick={() => handleTabChange("expected")}
             className={`flex-1 px-6 py-4 text-sm font-semibold transition-colors ${
               activeTab === "expected"
                 ? "text-navy border-b-2 border-navy bg-white"
@@ -167,7 +133,7 @@ export default function AnalysisPage() {
             </span>
           </button>
           <button
-            onClick={() => setActiveTab("worst")}
+            onClick={() => handleTabChange("worst")}
             className={`flex-1 px-6 py-4 text-sm font-semibold transition-colors ${
               activeTab === "worst"
                 ? "text-navy border-b-2 border-navy bg-white"
@@ -181,9 +147,9 @@ export default function AnalysisPage() {
           </button>
         </div>
 
-        <div className="p-6">
+        <div className="p-6 space-y-6">
           {/* Bot message */}
-          <div className="flex items-start gap-3 mb-5">
+          <div className="flex items-start gap-3">
             <div className="w-8 h-8 rounded-lg bg-purple-light flex-shrink-0 flex items-center justify-center mt-0.5">
               <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#8B82D8" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
                 <path d="M12 2L2 7l10 5 10-5-10-5z" />
@@ -197,7 +163,7 @@ export default function AnalysisPage() {
           </div>
 
           {/* Assumptions */}
-          <details className="mb-6 group">
+          <details className="group">
             <summary className="text-sm font-medium text-purple cursor-pointer hover:underline list-none flex items-center gap-1">
               <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="transition-transform group-open:rotate-90">
                 <polyline points="9 18 15 12 9 6" />
@@ -214,22 +180,221 @@ export default function AnalysisPage() {
             </ul>
           </details>
 
-          {/* Timeline */}
-          <div className="overflow-x-auto timeline-scroll pb-2">
-            <div className="flex gap-4 min-w-min" style={{ direction: "rtl" }}>
-              {scenario.years.map((year, i) => (
-                <TimelineStation
-                  key={year.year}
-                  data={year}
-                  isLast={i === scenario.years.length - 1}
-                />
-              ))}
+          {/* FULLY INTERACTIVE COLOR-CODED TRENDLINE CHART */}
+          <div className="space-y-4 pt-4 border-t border-neutral-100">
+            <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
+              <div>
+                <h3 className="text-sm font-bold text-[#082F3E]">مخطط استقرار السيولة والمخاطر السنوية</h3>
+                <p className="text-xs text-text-secondary mt-0.5">يرتفع الخط مع زيادة الأمان المالي وينخفض مع زيادة الضغط والمخاطر.</p>
+              </div>
+              <div className="flex items-center gap-3 text-[10px] text-text-secondary">
+                <span className="flex items-center gap-1"><span className="w-2.5 h-2.5 rounded-full bg-green-500" /> آمن</span>
+                <span className="flex items-center gap-1"><span className="w-2.5 h-2.5 rounded-full bg-amber-400" /> مقبول بحذر</span>
+                <span className="flex items-center gap-1"><span className="w-2.5 h-2.5 rounded-full bg-red-500" /> مخاطر عالية</span>
+              </div>
+            </div>
+
+            {/* SVG Chart Wrapper */}
+            <div className="relative bg-white rounded-3xl border border-neutral-200/40 p-4 pt-6 sm:p-6 overflow-hidden shadow-sm">
+              
+              {/* Floating detail card matching user's photo */}
+              <div className="mb-6 grid grid-cols-1 md:grid-cols-2 gap-4 items-center bg-[#F7F5F2] p-5 rounded-2xl border border-neutral-100">
+                <div className="flex items-center justify-between border-b md:border-b-0 md:border-l border-neutral-200/50 pb-3 md:pb-0 md:pl-5">
+                  <div>
+                    <span className="text-xs text-text-secondary block mb-1">الوضع المالي المختار:</span>
+                    <h4 className="font-bold text-navy text-lg">{getYearLabel(activeYearData.year)}</h4>
+                  </div>
+                  <StatusBadge status={activeYearData.status} label={activeYearData.statusLabel} size="md" />
+                </div>
+                
+                <div className="grid grid-cols-3 gap-2 text-center">
+                  <div>
+                    <span className="text-[10px] text-text-secondary block">القسط</span>
+                    <span className="text-sm font-extrabold text-navy mt-0.5 block">{fmt(activeYearData.installment)} ر.س</span>
+                  </div>
+                  <div>
+                    <span className="text-[10px] text-text-secondary block">المتبقي شهرياً</span>
+                    <span className={`text-sm font-extrabold mt-0.5 block ${activeYearData.status === "danger" ? "text-danger" : activeYearData.status === "caution" ? "text-caution" : "text-safe"}`}>
+                      {fmt(activeYearData.remaining)} ر.s</span>
+                  </div>
+                  <div>
+                    <span className="text-[10px] text-text-secondary block">الدين المتبقي</span>
+                    <span className="text-sm font-extrabold text-navy mt-0.5 block">
+                      {activeYearData.debtLeft === 0 ? "مسدد" : `${fmt(activeYearData.debtLeft)} ر.س`}
+                    </span>
+                  </div>
+                </div>
+              </div>
+
+              {/* Responsive SVG Chart */}
+              <div className="w-full relative" style={{ minWidth: "600px" }}>
+                <svg viewBox="0 0 800 240" className="w-full h-auto overflow-visible">
+                  
+                  {/* Grid / Safety Zone Bands */}
+                  {/* Safe zone */}
+                  <rect x="0" y="20" width="800" height="70" fill="#EBF7EE" opacity="0.4" rx="8" />
+                  {/* Caution zone */}
+                  <rect x="0" y="90" width="800" height="80" fill="#FFF8E7" opacity="0.4" rx="8" />
+                  {/* Danger zone */}
+                  <rect x="0" y="170" width="800" height="60" fill="#FDEEEC" opacity="0.4" rx="8" />
+
+                  {/* Horizontal Grid Dashed Lines */}
+                  <line x1="0" y1="55" x2="800" y2="55" stroke="#E2E8F0" strokeWidth="1" strokeDasharray="3 3" />
+                  <line x1="0" y1="130" x2="800" y2="130" stroke="#E2E8F0" strokeWidth="1" strokeDasharray="3 3" />
+                  <line x1="0" y1="200" x2="800" y2="200" stroke="#E2E8F0" strokeWidth="1" strokeDasharray="3 3" />
+
+                  {/* Safety Labels on the left edge */}
+                  <text x="10" y="45" fill="#2E7D5B" fontSize="10" fontWeight="600" textAnchor="start">منطقة الأمان (سيولة كافية)</text>
+                  <text x="10" y="115" fill="#B8860B" fontSize="10" fontWeight="600" textAnchor="start">منطقة الحذر (هامش طارئ ضيق)</text>
+                  <text x="10" y="195" fill="#C0392B" fontSize="10" fontWeight="600" textAnchor="start">منطقة الخطورة (مخاطر تعثر عالية)</text>
+
+                  {/* Vertical highlight cursor for selected node */}
+                  {(() => {
+                    const xPositions = [720, 560, 400, 240, 80];
+                    const yMap = {
+                      safe: 55,
+                      caution: 130,
+                      danger: 200,
+                    };
+                    const selectedY = yMap[activeYearData.status];
+                    const selectedX = xPositions[selectedYearIndex];
+
+                    return (
+                      <g>
+                        <line
+                          x1={selectedX}
+                          y1="20"
+                          x2={selectedX}
+                          y2="220"
+                          stroke="#082F3E"
+                          strokeWidth="2"
+                          strokeDasharray="4 4"
+                          opacity="0.8"
+                        />
+                        {/* Vertical pointer line pointing up to a visual circle label */}
+                        <circle cx={selectedX} cy={selectedY} r="16" fill="none" stroke="#082F3E" strokeWidth="1" opacity="0.3" className="animate-pulse" />
+                      </g>
+                    );
+                  })()}
+
+                  {/* Connection Lines (color-coded segment-by-segment) */}
+                  {(() => {
+                    const xPositions = [720, 560, 400, 240, 80];
+                    const yMap = {
+                      safe: 55,
+                      caution: 130,
+                      danger: 200,
+                    };
+
+                    return scenario.years.slice(1).map((yr, idx) => {
+                      const prevYr = scenario.years[idx];
+                      const startX = xPositions[idx];
+                      const startY = yMap[prevYr.status];
+                      const endX = xPositions[idx + 1];
+                      const endY = yMap[yr.status];
+
+                      // Color of the line segment is based on the destination year risk level
+                      const segmentColor =
+                        yr.status === "danger"
+                          ? "#C0392B"
+                          : yr.status === "caution"
+                          ? "#D59E2E"
+                          : "#2E7D5B";
+
+                      return (
+                        <line
+                          key={idx}
+                          x1={startX}
+                          y1={startY}
+                          x2={endX}
+                          y2={endY}
+                          stroke={segmentColor}
+                          strokeWidth="4"
+                          strokeLinecap="round"
+                          className="transition-all duration-300"
+                        />
+                      );
+                    });
+                  })()}
+
+                  {/* Interactive Nodes / Circles */}
+                  {(() => {
+                    const xPositions = [720, 560, 400, 240, 80];
+                    const yMap = {
+                      safe: 55,
+                      caution: 130,
+                      danger: 200,
+                    };
+
+                    return scenario.years.map((yr, idx) => {
+                      const x = xPositions[idx];
+                      const y = yMap[yr.status];
+                      const isSelected = selectedYearIndex === idx;
+
+                      const nodeColor =
+                        yr.status === "danger"
+                          ? "#C0392B"
+                          : yr.status === "caution"
+                          ? "#D59E2E"
+                          : "#2E7D5B";
+
+                      return (
+                        <g
+                          key={yr.year}
+                          onClick={() => setSelectedYearIndex(idx)}
+                          className="cursor-pointer group"
+                        >
+                          {/* Hover outer circle */}
+                          <circle
+                            cx={x}
+                            cy={y}
+                            r={isSelected ? 14 : 10}
+                            fill={nodeColor}
+                            opacity={isSelected ? 0.3 : 0.15}
+                            className="transition-all duration-300 group-hover:scale-125"
+                          />
+                          {/* Core node */}
+                          <circle
+                            cx={x}
+                            cy={y}
+                            r={isSelected ? 8 : 6}
+                            fill={nodeColor}
+                            stroke="#FFFFFF"
+                            strokeWidth="2"
+                            className="transition-all duration-300"
+                          />
+                          {/* Clickable transparent area */}
+                          <circle cx={x} cy={y} r="25" fill="transparent" />
+                          
+                          {/* Year label above/below node */}
+                          <text
+                            x={x}
+                            y={y + 30}
+                            textAnchor="middle"
+                            fill={isSelected ? "#082F3E" : "#718096"}
+                            fontSize="10"
+                            fontWeight={isSelected ? "bold" : "normal"}
+                            className="transition-all duration-200"
+                          >
+                            السنة {yr.year}
+                          </text>
+                        </g>
+                      );
+                    });
+                  })()}
+                </svg>
+              </div>
+
+              {/* Text explanation of the year */}
+              <p className="text-xs text-text-secondary leading-relaxed bg-[#F7F5F2] rounded-2xl p-4 border mt-4">
+                💡 {activeYearData.explanation}
+              </p>
             </div>
           </div>
 
-          {/* Scenario Result */}
+          {/* Scenario Result Summary */}
           <div
-            className={`mt-6 rounded-2xl p-5 border ${
+            className={`rounded-2xl p-5 border ${
               activeTab === "expected"
                 ? "bg-safe-bg/50 border-safe/20"
                 : "bg-danger-bg/50 border-danger/20"

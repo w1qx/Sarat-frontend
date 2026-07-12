@@ -369,121 +369,191 @@ export function CinematicHero({
         >
           <div className="card-sheen" aria-hidden="true" />
 
-          {/* DYNAMIC RESPONSIVE GRID: Flex-col on mobile to force order, Grid on desktop */}
-          <div className="relative w-full h-full max-w-[96vw] mx-auto px-4 lg:px-6 xl:px-12 flex flex-col justify-evenly lg:grid lg:grid-cols-[1fr_450px_1fr] xl:grid-cols-[1fr_680px_1fr] items-center lg:gap-8 xl:gap-16 z-10 py-6 lg:py-0">
+          {/* Layout Container */}
+          <div className="relative w-full h-full max-w-[96vw] mx-auto px-4 lg:px-6 xl:px-12 flex flex-col justify-evenly items-center z-10 py-6 lg:py-0">
 
-            {/* 1. Spacer for Symmetric Grid Balance */}
-            <div className="order-1 lg:order-3 hidden lg:block w-full pointer-events-none"></div>
-
-            {/* 2. MIDDLE (Mobile) / CENTER (Desktop): CENTER MOCKUP & COPY */}
-            <div className="order-2 lg:order-2 relative w-full h-[550px] lg:h-[750px] flex flex-col justify-between items-center z-10 pb-4 lg:py-4">
+            {/* CENTER: iPad Mockup & Copy */}
+            <div className="relative w-full flex flex-col justify-between items-center z-10 pb-4 lg:py-4">
               
-              <div className="card-left-text gsap-reveal z-40 w-full text-center px-4 pt-4 lg:pt-8">
+              <div className="card-left-text gsap-reveal z-40 w-full text-center px-4 pt-4 lg:pt-8 mb-6 lg:mb-10">
                 <h3 className="text-white text-3xl md:text-3xl lg:text-4xl xl:text-5xl font-bold tracking-tight drop-shadow-lg" style={{ fontFamily: "var(--font-family-display)" }}>
                   {cardHeading}
                 </h3>
               </div>
 
-              <div className="mockup-scroll-wrapper relative w-full flex-1 flex items-center justify-center z-10" style={{ perspective: "1200px" }}>
+              <div className="mockup-scroll-wrapper relative w-full flex items-center justify-center z-10" style={{ perspective: "1200px" }}>
 
-                {/* Inner wrapper for safe CSS scaling that doesn't conflict with GSAP */}
-                <div className="relative w-full h-full flex items-center justify-center transform scale-[0.75] md:scale-[0.80] lg:scale-[0.85] xl:scale-[0.90]">
+                {/* Scaling wrapper */}
+                <div className="relative w-full flex items-center justify-center transform scale-[0.45] sm:scale-[0.55] md:scale-[0.65] lg:scale-[0.75] xl:scale-[0.85]">
 
-                {/* iPhone 16 Pro Bezel (Thinner, Taller) */}
+                {/* iPad Pro 12.9" Landscape — 4:3 aspect, thin bezels */}
                 <div
                   ref={mockupRef}
-                  className="relative w-[320px] h-[660px] rounded-[3.5rem] iphone-bezel flex flex-col will-change-transform transform-style-3d shadow-2xl"
-                  style={{ boxShadow: "inset 0 0 0 2px #52525B, inset 0 0 0 5px #000, 0 50px 100px -20px rgba(0,0,0,1)" }}
+                  className="relative flex flex-col will-change-transform transform-style-3d"
+                  style={{ 
+                    width: '1024px', 
+                    height: '768px',
+                    borderRadius: '36px',
+                    background: 'linear-gradient(160deg, #2C2C2E 0%, #1C1C1E 100%)',
+                    boxShadow: 'inset 0 0 0 1.5px #3A3A3C, inset 0 0 0 4px #000, 0 60px 120px -30px rgba(0,0,0,0.95), 0 0 0 0.5px rgba(255,255,255,0.06)' 
+                  }}
                 >
-                  {/* Physical Hardware Buttons */}
-                  <div className="absolute top-[130px] -left-[2px] w-[2px] h-[30px] hardware-btn rounded-l-sm z-0" aria-hidden="true" />
-                  <div className="absolute top-[180px] -left-[2px] w-[2px] h-[50px] hardware-btn rounded-l-sm z-0" aria-hidden="true" />
-                  <div className="absolute top-[240px] -left-[2px] w-[2px] h-[50px] hardware-btn rounded-l-sm z-0" aria-hidden="true" />
-                  <div className="absolute top-[190px] -right-[2px] w-[2px] h-[75px] hardware-btn rounded-r-sm z-0 scale-x-[-1]" aria-hidden="true" />
+                  {/* iPad Camera — landscape top center */}
+                  <div className="absolute top-[10px] left-1/2 -translate-x-1/2 w-[8px] h-[8px] rounded-full bg-neutral-800 z-50 ring-1 ring-neutral-700 shadow-inner" aria-hidden="true" />
 
-                  {/* Inner Screen Container */}
-                  <div className="absolute inset-[5px] bg-[#FFFFFF] rounded-[3.2rem] overflow-hidden text-[#111] z-10">
+                  {/* iPad Power Button — top right */}
+                  <div className="absolute -top-[1.5px] right-[80px] h-[1.5px] w-[44px] bg-gradient-to-r from-neutral-600 via-neutral-500 to-neutral-600 rounded-t-sm z-0" aria-hidden="true" />
+
+                  {/* iPad Volume Buttons — right side */}
+                  <div className="absolute top-[100px] -right-[1.5px] w-[1.5px] h-[32px] bg-gradient-to-b from-neutral-600 via-neutral-500 to-neutral-600 rounded-r-sm z-0" aria-hidden="true" />
+                  <div className="absolute top-[145px] -right-[1.5px] w-[1.5px] h-[32px] bg-gradient-to-b from-neutral-600 via-neutral-500 to-neutral-600 rounded-r-sm z-0" aria-hidden="true" />
+
+                  {/* Inner Screen */}
+                  <div className="absolute inset-[6px] bg-[#F7F5F2] overflow-hidden z-10" style={{ borderRadius: '30px' }}>
                     <div className="absolute inset-0 screen-glare z-40 pointer-events-none" aria-hidden="true" />
 
-                    {/* Dynamic Island Notch */}
-                    <div className="absolute top-[12px] left-1/2 -translate-x-1/2 w-[110px] h-[32px] bg-black rounded-full z-50 flex items-center justify-between px-3 shadow-[inset_0_-1px_2px_rgba(255,255,255,0.15)] ring-1 ring-black/10">
-                      <div className="w-2.5 h-2.5 rounded-full bg-neutral-800/80" />
-                      <div className="w-1.5 h-1.5 rounded-full bg-emerald-500 shadow-[0_0_8px_rgba(16,185,129,0.8)] animate-pulse" />
-                    </div>
-
-                    {/* Premium FinTech App Interface */}
-                    <div className="relative w-full h-full pt-[4.5rem] pb-8 flex flex-col bg-[#FAFAFA]" dir="rtl">
-                      {/* Dashboard Header */}
-                      <div className="phone-widget gsap-reveal px-6 flex justify-between items-end mb-8">
-                        <div className="flex flex-col gap-1">
-                          <span className="text-[11px] text-neutral-400 font-semibold tracking-wider">الرصيد المتاح</span>
-                          <span className="text-3xl font-bold tracking-tight text-neutral-900 leading-none">95,000 <span className="text-sm font-medium text-neutral-400">ر.س</span></span>
+                    {/* ======= Professional Serah Financial Dashboard ======= */}
+                    <div className="relative w-full h-full flex flex-col bg-[#F7F5F2] text-[#111]" dir="rtl">
+                      
+                      {/* Dashboard Top Bar */}
+                      <div className="flex items-center justify-between px-8 py-5 border-b border-neutral-200/60">
+                        <div className="flex items-center gap-3">
+                          <div className="w-9 h-9 rounded-xl bg-[#082F3E] flex items-center justify-center">
+                            <svg className="w-4 h-4 text-white" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2-2V7a2 2 0 012-2h14a2 2 0 012 2v2a2 2 0 01-2 2h-2a2 2 0 00-2 2v6" /></svg>
+                          </div>
+                          <span className="text-[15px] font-bold text-[#082F3E] tracking-tight">سراة — لوحة التحليل</span>
                         </div>
-                        <div className="w-10 h-10 rounded-full bg-black flex items-center justify-center shadow-lg ring-2 ring-white">
-                          <svg className="w-4 h-4 text-white" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z" /></svg>
-                        </div>
-                      </div>
-
-                      {/* Main Credit Score Graphic */}
-                      <div className="phone-widget gsap-reveal px-5 mb-8">
-                        <div className="relative w-full aspect-square max-h-[220px] rounded-[2rem] bg-white border border-neutral-100 shadow-[0_8px_30px_rgb(0,0,0,0.04)] flex flex-col items-center justify-center overflow-hidden">
-                          {/* Radial Gradient Background */}
-                          <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_center,rgba(241,180,151,0.15)_0%,transparent_70%)]" />
-
-                          {/* Progress Circle Arc */}
-                          <div className="relative w-40 h-40 flex items-center justify-center">
-                            <svg className="absolute inset-0 w-full h-full transform -rotate-180" viewBox="0 0 100 100">
-                              <path d="M 15,50 A 35,35 0 1,1 85,50" fill="none" stroke="#F1F5F9" strokeWidth="8" strokeLinecap="round" />
-                              <path d="M 15,50 A 35,35 0 1,1 85,50" fill="none" stroke="#111111" strokeWidth="8" strokeLinecap="round" strokeDasharray="110" strokeDashoffset="20" className="opacity-90" />
-                            </svg>
-                            <div className="flex flex-col items-center justify-center z-10 mt-[-10px]">
-                              <span className="counter-val text-5xl font-black tracking-tighter text-neutral-900 leading-none mb-1">850</span>
-                              <span className="text-[10px] text-neutral-400 uppercase tracking-widest font-bold">نقاط الائتمان</span>
-                            </div>
+                        <div className="flex items-center gap-4">
+                          <span className="text-[12px] text-neutral-400">آخر تحديث: اليوم 3:45 م</span>
+                          <div className="w-8 h-8 rounded-full bg-[#082F3E] flex items-center justify-center">
+                            <svg className="w-3.5 h-3.5 text-white" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z" /></svg>
                           </div>
                         </div>
                       </div>
 
-                      {/* Action Cards */}
-                      <div className="px-5 space-y-3 flex-1">
-                        <h4 className="text-[13px] font-bold text-neutral-900 mb-3 ml-2">العروض المقترحة</h4>
+                      {/* Dashboard Body */}
+                      <div className="flex-1 flex gap-5 p-6 overflow-hidden">
 
-                        <div className="phone-widget gsap-reveal w-full rounded-2xl p-3.5 flex items-center bg-white border border-neutral-100 shadow-sm">
-                          <div className="w-10 h-10 rounded-xl bg-orange-50 flex flex-shrink-0 items-center justify-center ml-3">
-                            <svg className="w-5 h-5 text-orange-500" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 8c-1.657 0-3 .895-3 2s1.343 2 3 2 3 .895 3 2-1.343 2-3 2m0-8c1.11 0 2.08.402 2.599 1M12 8V7m0 1v8m0 0v1m0-1c-1.11 0-2.08-.402-2.599-1M21 12a9 9 0 11-18 0 9 9 0 0118 0z" /></svg>
-                          </div>
-                          <div className="flex-1 flex justify-between items-center">
-                            <div>
-                              <div className="text-[13px] font-bold text-neutral-900 mb-0.5">تمويل شخصي</div>
-                              <div className="text-[11px] text-neutral-400">هامش 2.5%</div>
+                        {/* Right Column — Summary */}
+                        <div className="w-[280px] flex flex-col gap-4 flex-shrink-0">
+
+                          {/* Score Card */}
+                          <div className="bg-white rounded-2xl p-5 border border-neutral-100 shadow-sm">
+                            <div className="text-[12px] text-neutral-400 font-medium mb-3">تقييم الوضع المالي</div>
+                            <div className="flex items-center justify-center mb-3">
+                              <div className="relative w-32 h-16">
+                                <svg className="w-full h-full" viewBox="0 0 100 50">
+                                  <path d="M 10,50 A 40,40 0 0,1 90,50" fill="none" stroke="#E5E7EB" strokeWidth="8" strokeLinecap="round" />
+                                  <path d="M 10,50 A 40,40 0 0,1 90,50" fill="none" stroke="#082F3E" strokeWidth="8" strokeLinecap="round" strokeDasharray="126" strokeDashoffset="30" />
+                                </svg>
+                                <div className="absolute bottom-0 left-1/2 -translate-x-1/2 text-center">
+                                  <span className="text-3xl font-black text-[#082F3E] leading-none">76</span>
+                                  <span className="text-[10px] text-neutral-400 block">من 100</span>
+                                </div>
+                              </div>
                             </div>
-                            <div className="w-6 h-6 rounded-full bg-neutral-100 flex items-center justify-center">
-                              <svg className="w-3 h-3 text-neutral-400 rotate-180" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 19l-7-7 7-7" /></svg>
+                            <div className="flex items-center justify-center gap-1.5">
+                              <div className="w-2 h-2 rounded-full bg-green-500" />
+                              <span className="text-[11px] text-green-700 font-semibold">وضع مالي جيد</span>
+                            </div>
+                          </div>
+
+                          {/* Quick Stats */}
+                          <div className="bg-white rounded-2xl p-5 border border-neutral-100 shadow-sm space-y-4">
+                            <div className="text-[12px] text-neutral-400 font-medium">ملخص مالي</div>
+                            <div className="flex justify-between items-center">
+                              <span className="text-[13px] text-neutral-600">الدخل الشهري</span>
+                              <span className="text-[14px] font-bold text-[#082F3E]">18,500 ر.س</span>
+                            </div>
+                            <div className="h-px bg-neutral-100" />
+                            <div className="flex justify-between items-center">
+                              <span className="text-[13px] text-neutral-600">الالتزامات</span>
+                              <span className="text-[14px] font-bold text-amber-600">4,200 ر.س</span>
+                            </div>
+                            <div className="h-px bg-neutral-100" />
+                            <div className="flex justify-between items-center">
+                              <span className="text-[13px] text-neutral-600">نسبة الاستقطاع</span>
+                              <span className="text-[14px] font-bold text-green-700">22.7%</span>
+                            </div>
+                            <div className="h-px bg-neutral-100" />
+                            <div className="flex justify-between items-center">
+                              <span className="text-[13px] text-neutral-600">القدرة التمويلية</span>
+                              <span className="text-[14px] font-bold text-[#082F3E]">520,000 ر.س</span>
                             </div>
                           </div>
                         </div>
 
-                        <div className="phone-widget gsap-reveal w-full rounded-2xl p-3.5 flex items-center bg-white border border-neutral-100 shadow-sm relative overflow-hidden">
-                          <div className="absolute left-0 top-0 bottom-0 w-1 bg-green-500" />
-                          <div className="w-10 h-10 rounded-xl bg-green-50 flex flex-shrink-0 items-center justify-center ml-3">
-                            <svg className="w-5 h-5 text-green-600" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" /></svg>
+                        {/* Left Column — Scenarios & Offers */}
+                        <div className="flex-1 flex flex-col gap-4">
+
+                          {/* Scenario Timeline */}
+                          <div className="bg-white rounded-2xl p-5 border border-neutral-100 shadow-sm flex-1">
+                            <div className="flex items-center justify-between mb-4">
+                              <div className="text-[12px] text-neutral-400 font-medium">خط زمني — سيناريو التمويل العقاري</div>
+                              <div className="flex gap-2">
+                                <span className="text-[10px] px-2.5 py-1 rounded-full bg-[#082F3E] text-white font-medium">الأفضل</span>
+                                <span className="text-[10px] px-2.5 py-1 rounded-full bg-neutral-200 text-neutral-600 font-medium">الأسوأ</span>
+                              </div>
+                            </div>
+                            {/* Timeline Chart Area */}
+                            <div className="relative h-[160px] flex items-end gap-[2px]">
+                              {/* Simplified bar chart visualization */}
+                              {[65,70,72,68,75,80,78,82,85,88,84,90,87,92,95,93,96].map((h, i) => (
+                                <div key={i} className="flex-1 flex flex-col items-center gap-[2px]">
+                                  <div className="w-full rounded-t-sm bg-[#082F3E]/80" style={{ height: `${h}%` }} />
+                                  <div className="w-full rounded-t-sm bg-amber-400/50" style={{ height: `${h * 0.6}%` }} />
+                                </div>
+                              ))}
+                              {/* Y-axis labels */}
+                              <div className="absolute top-0 right-full mr-2 text-[9px] text-neutral-400">ر.س</div>
+                            </div>
+                            <div className="flex justify-between mt-2 text-[9px] text-neutral-400">
+                              <span>2026</span>
+                              <span>2030</span>
+                              <span>2034</span>
+                              <span>2038</span>
+                              <span>2041</span>
+                            </div>
                           </div>
-                          <div className="flex-1">
-                            <div className="text-[13px] font-bold text-neutral-900 mb-0.5">تم القبول مبدئياً</div>
-                            <div className="text-[11px] text-neutral-400">مصرف الراجحي</div>
+
+                          {/* Recommended Offers */}
+                          <div className="bg-white rounded-2xl p-5 border border-neutral-100 shadow-sm">
+                            <div className="text-[12px] text-neutral-400 font-medium mb-3">أفضل العروض المتاحة</div>
+                            <div className="flex gap-3">
+                              {/* Offer 1 */}
+                              <div className="flex-1 rounded-xl border border-green-100 bg-green-50/50 p-3.5 relative overflow-hidden">
+                                <div className="absolute top-0 left-0 w-full h-[3px] bg-green-500" />
+                                <div className="text-[13px] font-bold text-neutral-900 mb-1">مصرف الراجحي</div>
+                                <div className="text-[20px] font-black text-green-700 mb-0.5">3.25%</div>
+                                <div className="text-[11px] text-neutral-400">هامش مرابحة ثابت</div>
+                              </div>
+                              {/* Offer 2 */}
+                              <div className="flex-1 rounded-xl border border-neutral-100 bg-white p-3.5">
+                                <div className="text-[13px] font-bold text-neutral-900 mb-1">البنك الأهلي</div>
+                                <div className="text-[20px] font-black text-[#082F3E] mb-0.5">3.49%</div>
+                                <div className="text-[11px] text-neutral-400">هامش مرابحة ثابت</div>
+                              </div>
+                              {/* Offer 3 */}
+                              <div className="flex-1 rounded-xl border border-neutral-100 bg-white p-3.5">
+                                <div className="text-[13px] font-bold text-neutral-900 mb-1">بنك الرياض</div>
+                                <div className="text-[20px] font-black text-[#082F3E] mb-0.5">3.65%</div>
+                                <div className="text-[11px] text-neutral-400">هامش مرابحة متغير</div>
+                              </div>
+                            </div>
                           </div>
+
                         </div>
                       </div>
-
-                      <div className="absolute bottom-2 left-1/2 -translate-x-1/2 w-[130px] h-[5px] bg-black/90 rounded-full" />
                     </div>
                   </div>
                 </div>
 
-                {/* Sleek Floating Glass Badges - Organized Pattern */}
+                {/* ========== Floating Feature Badges ========== */}
                 
-                {/* 1. Top Right */}
-                <div className="floating-badge absolute flex top-[8%] right-[-100px] lg:right-[-140px] xl:right-[-180px] border border-white/20 bg-black/50 backdrop-blur-xl rounded-[1.5rem] p-3.5 xl:p-4 items-center gap-3.5 z-30 shadow-[0_30px_60px_rgba(0,0,0,0.5)] min-w-[170px] xl:min-w-[190px]" dir="rtl">
+                {/* RIGHT PILLAR */}
+
+                {/* 1. Top Right — تحليل ذكي */}
+                <div className="floating-badge absolute flex top-[6%] right-[-90px] lg:right-[-130px] xl:right-[-170px] border border-white/20 bg-black/50 backdrop-blur-xl rounded-[1.5rem] p-3.5 xl:p-4 items-center gap-3.5 z-30 shadow-[0_30px_60px_rgba(0,0,0,0.5)] min-w-[170px] xl:min-w-[190px]" dir="rtl">
                   <div className="w-12 h-12 xl:w-14 xl:h-14 rounded-full bg-white flex flex-shrink-0 items-center justify-center text-black shadow-lg">
                     <svg className="w-6 h-6 xl:w-7 xl:h-7" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.5} d="M13 10V3L4 14h7v7l9-11h-7z" /></svg>
                   </div>
@@ -493,8 +563,8 @@ export function CinematicHero({
                   </div>
                 </div>
 
-                {/* 2. Mid Right */}
-                <div className="floating-badge absolute flex top-1/2 -translate-y-1/2 right-[-120px] lg:right-[-160px] xl:right-[-200px] border border-white/20 bg-black/50 backdrop-blur-xl rounded-[1.5rem] p-3.5 xl:p-4 items-center gap-3.5 z-30 shadow-[0_40px_80px_rgba(0,0,0,0.6)] min-w-[170px] xl:min-w-[190px]" dir="rtl">
+                {/* 2. Mid Right — سيناريوهات تفاعلية */}
+                <div className="floating-badge absolute flex top-1/2 -translate-y-1/2 right-[-110px] lg:right-[-150px] xl:right-[-190px] border border-white/20 bg-black/50 backdrop-blur-xl rounded-[1.5rem] p-3.5 xl:p-4 items-center gap-3.5 z-30 shadow-[0_40px_80px_rgba(0,0,0,0.6)] min-w-[170px] xl:min-w-[190px]" dir="rtl">
                   <div className="w-12 h-12 xl:w-14 xl:h-14 rounded-full bg-white flex flex-shrink-0 items-center justify-center text-black shadow-lg">
                     <svg className="w-6 h-6 xl:w-7 xl:h-7" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.5} d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 01-2-2V7a2 2 0 012-2h14a2 2 0 012 2v2a2 2 0 01-2 2h-2a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 012 2v2a2 2 0 01-2 2H5a2 2 0 01-2-2v-2a2 2 0 012-2h2a2 2 0 002-2z" /></svg>
                   </div>
@@ -504,8 +574,8 @@ export function CinematicHero({
                   </div>
                 </div>
 
-                {/* 3. Bottom Right */}
-                <div className="floating-badge absolute flex bottom-[8%] right-[-100px] lg:right-[-140px] xl:right-[-180px] border border-white/20 bg-black/50 backdrop-blur-xl rounded-[1.5rem] p-3.5 xl:p-4 items-center gap-3.5 z-30 shadow-[0_30px_60px_rgba(0,0,0,0.5)] min-w-[170px] xl:min-w-[190px]" dir="rtl">
+                {/* 3. Bottom Right — معدلات التضخم */}
+                <div className="floating-badge absolute flex bottom-[6%] right-[-90px] lg:right-[-130px] xl:right-[-170px] border border-white/20 bg-black/50 backdrop-blur-xl rounded-[1.5rem] p-3.5 xl:p-4 items-center gap-3.5 z-30 shadow-[0_30px_60px_rgba(0,0,0,0.5)] min-w-[170px] xl:min-w-[190px]" dir="rtl">
                   <div className="w-12 h-12 xl:w-14 xl:h-14 rounded-full bg-white flex flex-shrink-0 items-center justify-center text-black shadow-lg">
                     <svg className="w-6 h-6 xl:w-7 xl:h-7" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.5} d="M19 21V5a2 2 0 00-2-2H7a2 2 0 00-2 2v16m14 0h2m-2 0h-5m-9 0H3m2 0h5M9 7h1m-1 4h1m4-4h1m-1 4h1m-5 10v-5a1 1 0 011-1h2a1 1 0 011 1v5m-4 0h4" /></svg>
                   </div>
@@ -515,12 +585,12 @@ export function CinematicHero({
                   </div>
                 </div>
 
-                {/* --- LEFT PILLAR --- */}
+                {/* LEFT PILLAR */}
 
-                {/* 4. Top Left */}
-                <div className="floating-badge absolute flex top-[8%] left-[-100px] lg:left-[-140px] xl:left-[-180px] border border-white/20 bg-black/50 backdrop-blur-xl rounded-[1.5rem] p-3.5 xl:p-4 items-center gap-3.5 z-30 flex-row-reverse shadow-[0_30px_60px_rgba(0,0,0,0.5)] min-w-[170px] xl:min-w-[190px]" dir="rtl">
+                {/* 4. Top Left — تكامل نفاذ */}
+                <div className="floating-badge absolute flex top-[6%] left-[-90px] lg:left-[-130px] xl:left-[-170px] border border-white/20 bg-black/50 backdrop-blur-xl rounded-[1.5rem] p-3.5 xl:p-4 items-center gap-3.5 z-30 flex-row-reverse shadow-[0_30px_60px_rgba(0,0,0,0.5)] min-w-[170px] xl:min-w-[190px]" dir="rtl">
                   <div className="w-12 h-12 xl:w-14 xl:h-14 rounded-full bg-white flex flex-shrink-0 items-center justify-center text-black shadow-lg">
-                    <svg className="w-6 h-6 xl:w-7 xl:h-7" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.5} d="M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.955 11.955 0 01-8.618 3.04M12 3V1m0 20v-2m-3.957-3.957l-1.414 1.414m10.742-10.742l-1.414 1.414" /></svg>
+                    <svg className="w-6 h-6 xl:w-7 xl:h-7" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.5} d="M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.955 11.955 0 01-8.618 3.04A12.02 12.02 0 003 9c0 5.591 3.824 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622 0-1.042-.133-2.052-.382-3.016z" /></svg>
                   </div>
                   <div className="text-left w-full">
                     <p className="text-white text-sm xl:text-base font-bold tracking-wide">تكامل نفاذ</p>
@@ -528,8 +598,8 @@ export function CinematicHero({
                   </div>
                 </div>
 
-                {/* 5. Mid Left */}
-                <div className="floating-badge absolute flex top-1/2 -translate-y-1/2 left-[-120px] lg:left-[-160px] xl:left-[-200px] border border-white/20 bg-black/50 backdrop-blur-xl rounded-[1.5rem] p-3.5 xl:p-4 items-center gap-3.5 z-30 flex-row-reverse shadow-[0_40px_80px_rgba(0,0,0,0.6)] min-w-[170px] xl:min-w-[190px]" dir="rtl">
+                {/* 5. Mid Left — توصيات مخصصة */}
+                <div className="floating-badge absolute flex top-1/2 -translate-y-1/2 left-[-110px] lg:left-[-150px] xl:left-[-190px] border border-white/20 bg-black/50 backdrop-blur-xl rounded-[1.5rem] p-3.5 xl:p-4 items-center gap-3.5 z-30 flex-row-reverse shadow-[0_40px_80px_rgba(0,0,0,0.6)] min-w-[170px] xl:min-w-[190px]" dir="rtl">
                   <div className="w-12 h-12 xl:w-14 xl:h-14 rounded-full bg-white flex flex-shrink-0 items-center justify-center text-black shadow-lg">
                     <svg className="w-6 h-6 xl:w-7 xl:h-7" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.5} d="M20 7l-8-4-8 4m16 0l-8 4m8-4v10l-8 4m0-10L4 7m8 4v10M4 7v10l8 4" /></svg>
                   </div>
@@ -539,8 +609,8 @@ export function CinematicHero({
                   </div>
                 </div>
 
-                {/* 6. Bottom Left */}
-                <div className="floating-badge absolute flex bottom-[8%] left-[-100px] lg:left-[-140px] xl:left-[-180px] border border-white/20 bg-black/50 backdrop-blur-xl rounded-[1.5rem] p-3.5 xl:p-4 items-center gap-3.5 z-30 flex-row-reverse shadow-[0_30px_60px_rgba(0,0,0,0.5)] min-w-[170px] xl:min-w-[190px]" dir="rtl">
+                {/* 6. Bottom Left — حماية فائقة */}
+                <div className="floating-badge absolute flex bottom-[6%] left-[-90px] lg:left-[-130px] xl:left-[-170px] border border-white/20 bg-black/50 backdrop-blur-xl rounded-[1.5rem] p-3.5 xl:p-4 items-center gap-3.5 z-30 flex-row-reverse shadow-[0_30px_60px_rgba(0,0,0,0.5)] min-w-[170px] xl:min-w-[190px]" dir="rtl">
                   <div className="w-12 h-12 xl:w-14 xl:h-14 rounded-full bg-white flex flex-shrink-0 items-center justify-center text-black shadow-lg">
                     <svg className="w-6 h-6 xl:w-7 xl:h-7" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.5} d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z" /></svg>
                   </div>
@@ -560,9 +630,6 @@ export function CinematicHero({
               </div>
 
             </div>
-
-            {/* 3. Empty Spacer for Symmetric Grid Balance */}
-            <div className="order-3 lg:order-1 hidden lg:block w-full pointer-events-none"></div>
 
           </div>
         </div>

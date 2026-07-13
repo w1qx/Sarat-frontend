@@ -420,7 +420,7 @@ export default function ConversationPage() {
     <div 
       ref={containerRef}
       onMouseMove={handleMouseMove}
-      className="flex-1 flex items-start justify-center p-4 sm:p-6 w-full relative overflow-hidden bg-[#faf8f5] min-h-screen animate-fade-in pt-24 md:pt-32"
+      className="flex-1 flex items-center justify-center p-4 sm:p-6 w-full relative overflow-hidden bg-[#faf8f5] min-h-screen animate-fade-in"
     >
       {/* Background Grid Pattern (faint static grid) */}
       <div className="absolute inset-0 z-0 opacity-[0.25] pointer-events-none">
@@ -441,7 +441,7 @@ export default function ConversationPage() {
         <div className="absolute left-[-10%] bottom-[-15%] w-[35%] h-[35%] rounded-full bg-navy/10 blur-[120px]" />
       </div>
 
-      <div className="flex flex-col md:flex-row items-stretch w-full max-w-[1100px] h-[680px] max-h-[85vh] relative bg-slate-50/95 border border-border rounded-[32px] p-4 md:p-5 gap-4 md:gap-5 shadow-[0_25px_60px_rgba(8,47,62,0.15)] z-10 mt-6 md:mt-10" dir="rtl">
+      <div className="flex flex-col md:flex-row items-stretch w-full max-w-[1100px] h-[680px] max-h-[85vh] relative bg-slate-50/95 border border-border rounded-[32px] p-4 md:p-5 gap-4 md:gap-5 shadow-[0_25px_60px_rgba(8,47,62,0.15)] z-10 mt-16 md:mt-28" dir="rtl">
         
         {/* SAMA Sidebar - Right Column */}
         <aside className="w-full md:w-[280px] flex flex-col text-right justify-between shrink-0">

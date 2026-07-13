@@ -751,7 +751,7 @@ const GridPattern = ({ offsetX, offsetY }: { offsetX: any; offsetY: any }) => {
             fill="none"
             stroke="currentColor"
             strokeWidth="1"
-            className="text-sky-400/35" 
+            className="text-navy/10" 
           />
           {/* Sarat Logo inside diagonal box 1 (Top-Left 40x40 square) */}
           <svg x="8" y="8" width="24" height="24" viewBox="150 170 230 125" className="text-navy/20 fill-current">

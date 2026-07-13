@@ -71,18 +71,66 @@ body {
   animation: slideInStart 0.3s ease-out both;
 }
 
-@media (prefers-reduced-motion: reduce) {
-  .animate-fade-in-up,
-  .animate-slide-in-start,
-  .animate-pulse-gentle {
-    animation: none;
-  }
-}
-
 @keyframes pulseGentle {
   0%, 100% { opacity: 1; }
   50% { opacity: 0.5; }
 }
 .animate-pulse-gentle {
   animation: pulseGentle 2s ease-in-out infinite;
+}
+
+/* --- Searching screen: transform/opacity only, so it stays on the compositor --- */
+
+/* Gold arc sweeping around the seal — the "work is running" signal. */
+@keyframes orbitSpin {
+  to { transform: rotate(360deg); }
+}
+.animate-orbit {
+  animation: orbitSpin 2.4s linear infinite;
+  transform-origin: center;
+}
+
+/* Concentric rings breathing outward from the seal. */
+@keyframes ringPulse {
+  0% { transform: scale(0.86); opacity: 0.55; }
+  70% { transform: scale(1.18); opacity: 0; }
+  100% { transform: scale(1.18); opacity: 0; }
+}
+.animate-ring {
+  animation: ringPulse 2.6s cubic-bezier(0.16, 1, 0.3, 1) infinite;
+  transform-origin: center;
+}
+
+/* Step rows enter from below (deeper in the flow), staggered by index. */
+@keyframes stepIn {
+  from { opacity: 0; transform: translateY(8px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+.animate-step-in {
+  animation: stepIn 0.3s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+/* Modal enters from its trigger: scale + fade, not a hard cut. */
+@keyframes modalIn {
+  from { opacity: 0; transform: translateY(8px) scale(0.98); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
+}
+.animate-modal-in {
+  animation: modalIn 0.24s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-fade-in-up,
+  .animate-slide-in-start,
+  .animate-pulse-gentle,
+  .animate-orbit,
+  .animate-ring,
+  .animate-step-in,
+  .animate-modal-in {
+    animation: none;
+  }
+  /* Rings would otherwise sit frozen mid-pulse over the seal. */
+  .animate-ring {
+    opacity: 0;
+  }
 }

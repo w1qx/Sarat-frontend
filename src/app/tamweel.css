@@ -209,6 +209,35 @@
 }
 
 /* Sign In Page Animations */
+/* These three keyframes back .animate-element / -slide-right / -testimonial.
+   Without them the elements stay at opacity 0 and the content never appears. */
+@keyframes fadeSlideIn {
+  to { opacity: 1; filter: blur(0); transform: translateY(0); }
+}
+
+@keyframes slideRightIn {
+  to { opacity: 1; filter: blur(0); transform: translateX(0); }
+}
+
+@keyframes testimonialIn {
+  to { opacity: 1; filter: blur(0); transform: translateY(0) scale(1); }
+}
+
+/* Reduced motion must still reveal the content, not just cancel the animation. */
+@media (prefers-reduced-motion: reduce) {
+  .tamweel-theme .animate-element,
+  .tamweel-theme .animate-slide-right,
+  .tamweel-theme .animate-testimonial {
+    animation: none;
+    opacity: 1;
+    filter: none;
+    transform: none;
+  }
+  .tamweel-theme .animate-float {
+    animation: none;
+  }
+}
+
 .tamweel-theme .animate-element {
   opacity: 0;
   filter: blur(4px);

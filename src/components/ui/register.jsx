@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { Eye, EyeOff, ArrowRight, Calendar, Phone, AlertCircle } from 'lucide-react';
 import { Logo } from './logo';
 import { Input } from './input';
@@ -40,6 +40,15 @@ export const RegisterPage = ({
     password: ''
   });
   const [errors, setErrors] = useState({});
+  const videoRef = useRef(null);
+
+  useEffect(() => {
+    if (videoRef.current) {
+      videoRef.current.play().catch((err) => {
+        console.log("Autoplay failed, trying again...", err);
+      });
+    }
+  }, []);
 
   // --- Handlers ---
   const handlePhoneChange = (e) => {
@@ -294,13 +303,14 @@ export const RegisterPage = ({
         {/* ===== HERO PANEL ===== */}
         <section className="hidden md:block flex-1 relative overflow-hidden bg-[#F5EFEB]">
           <video
+            ref={videoRef}
             autoPlay
             loop
             muted
             playsInline
             className="absolute inset-0 w-full h-full object-cover"
           >
-            <source src="/musr_web.mp4" type="video/mp4" />
+            <source src="/sarat2.mp4" type="video/mp4" />
           </video>
           <div className="absolute inset-0 bg-black/10" />
         </section>

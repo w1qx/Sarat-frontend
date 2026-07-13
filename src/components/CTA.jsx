@@ -1,5 +1,6 @@
 import { motion } from 'framer-motion';
 import { HiArrowLeft } from 'react-icons/hi';
+import Link from 'next/link';
 
 const CTA = () => {
   return (
@@ -52,9 +53,9 @@ const CTA = () => {
                   placeholder="أدخل بريدك الإلكتروني"
                   dir="rtl"
                 />
-                <button className="ts-btn ts-btn--fill cta__submit">
+                <Link href="/login" className="ts-btn ts-btn--fill cta__submit" style={{display: 'inline-flex', alignItems: 'center', justifyContent: 'center'}}>
                   ابدأ الآن <HiArrowLeft size={18} style={{display:'inline', marginBottom:'-4px', marginRight:'0.5rem'}} />
-                </button>
+                </Link>
               </div>
               <p className="cta__disclaimer">
                 نحترم خصوصيتك. لن نشارك بريدك مع أي جهة خارجية.

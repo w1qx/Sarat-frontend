@@ -1,49 +1,167 @@
-import React, { useState } from 'react';
-import { Eye, EyeOff, ArrowRight } from 'lucide-react';
+import React, { useState, useEffect } from 'react';
+import { ArrowRight, KeyRound, X, Smartphone, CheckCircle } from 'lucide-react';
 import { Logo } from './logo';
 import { Input } from './input';
-
-// --- ICONS ---
-
-const GoogleIcon = () => (
-  <svg xmlns="http://www.w3.org/2000/svg" className="h-5 w-5" viewBox="0 0 48 48">
-    <path fill="#FFC107" d="M43.611 20.083H42V20H24v8h11.303c-1.649 4.657-6.08 8-11.303 8-6.627 0-12-5.373-12-12s12-5.373 12-12c3.059 0 5.842 1.154 7.961 3.039l5.657-5.657C34.046 6.053 29.268 4 24 4 12.955 4 4 12.955 4 24s8.955 20 20 20 20-8.955 20-20c0-2.641-.21-5.236-.611-7.743z" />
-    <path fill="#FF3D00" d="M6.306 14.691l6.571 4.819C14.655 15.108 18.961 12 24 12c3.059 0 5.842 1.154 7.961 3.039l5.657-5.657C34.046 6.053 29.268 4 24 4 16.318 4 9.656 8.337 6.306 14.691z" />
-    <path fill="#4CAF50" d="M24 44c5.166 0 9.86-1.977 13.409-5.192l-6.19-5.238C29.211 35.091 26.715 36 24 36c-5.202 0-9.619-3.317-11.283-7.946l-6.522 5.025C9.505 39.556 16.227 44 24 44z" />
-    <path fill="#1976D2" d="M43.611 20.083H42V20H24v8h11.303c-.792 2.237-2.231 4.166-4.087 5.571l6.19 5.238C42.022 35.026 44 30.038 44 24c0-2.641-.21-5.236-.611-7.743z" />
-  </svg>
-);
-
-const AppleIcon = () => (
-  <svg xmlns="http://www.w3.org/2000/svg" className="h-5 w-5" viewBox="0 0 24 24" fill="currentColor">
-    <path d="M17.05 20.28c-.98.95-2.05.88-3.08.4-1.09-.5-2.08-.52-3.23 0-1.44.62-2.2.44-3.06-.4C3.79 16.18 4.36 9.95 8.81 9.7c1.27.06 2.15.72 2.91.76.97-.2 1.89-.89 2.94-.81 1.25.1 2.19.59 2.81 1.52-2.56 1.54-1.95 4.92.59 5.87-.48 1.26-.7 1.83-1.35 2.95l-.66.29zM12.03 9.64c-.15-2.23 1.66-4.07 3.74-4.25.29 2.58-2.34 4.5-3.74 4.25z" />
-  </svg>
-);
-
-// --- COMPONENT ---
+import { toast } from '@/lib/toast';
+import Link from 'next/link';
 
 export const LoginPage = ({
   title = "تسجيل الدخول",
   description = "سجّل دخولك وتابع رحلتك المالية معنا",
-  heroImageSrc,
-  onLogin,
-  onGoogleLogin,
-  onAppleLogin,
-  onResetPassword,
-  onCreateAccount,
+  onLoginSuccess,
+  onNafathModalToggle,
 }) => {
-  const [showPassword, setShowPassword] = useState(false);
+  const [step, setStep] = useState('email'); // 'email' or 'otp'
+  const [email, setEmail] = useState('');
+  const [otp, setOtp] = useState(['', '', '', '', '', '']);
+  const [loading, setLoading] = useState(false);
+
+  // Nafath Modal States
+  const [showNafathModal, setShowNafathModal] = useState(false);
+  const [nafathStep, setNafathStep] = useState('id'); // 'id' or 'confirm'
+  const [nationalId, setNationalId] = useState('');
+  const [confirmNumber, setConfirmNumber] = useState(45);
+  const [countdown, setCountdown] = useState(60);
+
+  const videoRef = React.useRef(null);
+
+  useEffect(() => {
+    const video = videoRef.current;
+    if (!video) return;
+
+    const tryPlay = () => {
+      video.muted = true;
+      video.play().catch(() => {
+        // Retry after 500ms if autoplay fails
+        setTimeout(tryPlay, 500);
+      });
+    };
+
+    // Try immediately on mount
+    tryPlay();
+
+    // Also try when the video is visible via IntersectionObserver
+    const observer = new IntersectionObserver(
+      ([entry]) => { if (entry.isIntersecting) tryPlay(); },
+      { threshold: 0.1 }
+    );
+    observer.observe(video);
+
+    return () => observer.disconnect();
+  }, []);
+
+  // Sync Nafath Modal visibility with parent so they can hide bezel/frame
+  useEffect(() => {
+    onNafathModalToggle?.(showNafathModal);
+    return () => {
+      onNafathModalToggle?.(false);
+    };
+  }, [showNafathModal, onNafathModalToggle]);
+
+  // Countdown timer for Nafath OTP simulation
+  useEffect(() => {
+    let timer;
+    if (showNafathModal && nafathStep === 'confirm' && countdown > 0) {
+      timer = setInterval(() => {
+        setCountdown((prev) => prev - 1);
+      }, 1000);
+    } else if (countdown === 0) {
+      setNafathStep('id');
+      toast.error("انتهت المهلة", "انتهت مهلة التحقق عبر تطبيق نفاذ. الرجاء المحاولة مرة أخرى.");
+    }
+    return () => clearInterval(timer);
+  }, [showNafathModal, nafathStep, countdown]);
+
+  const handleSendOtp = (e) => {
+    e.preventDefault();
+    if (!email) {
+      toast.error("خطأ", "الرجاء إدخال البريد الإلكتروني");
+      return;
+    }
+    setLoading(true);
+    setTimeout(() => {
+      setLoading(false);
+      setStep('otp');
+      toast.success("تم إرسال الرمز", "تم إرسال رمز تحقق مكون من 6 أرقام إلى بريدك الإلكتروني");
+    }, 1000);
+  };
+
+  const handleVerifyOtp = (e) => {
+    e.preventDefault();
+    const otpCode = otp.join('');
+    if (otpCode.length < 6) {
+      toast.error("خطأ", "الرجاء إدخال رمز التحقق كاملاً");
+      return;
+    }
+    setLoading(true);
+    setTimeout(() => {
+      setLoading(false);
+      toast.success("تم تسجيل الدخول", "مرحباً بك مجدداً!");
+      onLoginSuccess?.();
+    }, 1200);
+  };
+
+  const openNafathModal = () => {
+    setNafathStep('id');
+    setNationalId('');
+    setCountdown(60);
+    setConfirmNumber(Math.floor(10 + Math.random() * 90)); // Generate random 2-digit number
+    setShowNafathModal(true);
+  };
+
+  const handleNafathSubmit = (e) => {
+    e.preventDefault();
+    if (!nationalId || nationalId.length !== 10) {
+      toast.error("خطأ", "الرجاء إدخال رقم الهوية الوطنية المكون من 10 أرقام (يبدأ بـ 1 أو 2)");
+      return;
+    }
+    setLoading(true);
+    setTimeout(() => {
+      setLoading(false);
+      setNafathStep('confirm');
+      setCountdown(60);
+      toast.success("تم إرسال طلب نفاذ", "الرجاء فتح تطبيق نفاذ لتأكيد الهوية");
+      
+      // Simulate user confirming in the Nafath app
+      setTimeout(() => {
+        if (showNafathModal) {
+          toast.success("تم التحقق بنجاح", "تم تأكيد الهوية الوطنية عبر تطبيق نفاذ");
+          setShowNafathModal(false);
+          onLoginSuccess?.();
+        }
+      }, 4000);
+    }, 1500);
+  };
+
+  const handleOtpChange = (index, value) => {
+    if (isNaN(Number(value))) return;
+    const newOtp = [...otp];
+    newOtp[index] = value.substring(value.length - 1);
+    setOtp(newOtp);
+
+    // Auto-focus next input
+    if (value && index < 5) {
+      const nextInput = document.getElementById(`otp-${index + 1}`);
+      nextInput?.focus();
+    }
+  };
+
+  const handleKeyDown = (index, e) => {
+    if (e.key === 'Backspace' && !otp[index] && index > 0) {
+      const prevInput = document.getElementById(`otp-${index - 1}`);
+      prevInput?.focus();
+    }
+  };
 
   return (
     <div
-      className="min-h-screen w-full flex items-center justify-center p-4 md:p-8"
+      className="min-h-screen w-full flex items-center justify-center p-4 md:p-8 relative overflow-x-hidden"
       dir="rtl"
       style={{
         background: 'linear-gradient(145deg, #EDE7E0 0%, #E8DDD5 50%, #DDD3C9 100%)',
         fontFamily: "'IBM Plex Arabic', sans-serif",
       }}
     >
-      {/* Outer rounded card - responsive width and height */}
       <div className="w-full max-w-[1280px] min-h-[85vh] flex flex-col md:flex-row bg-white overflow-hidden shadow-[0_20px_60px_rgba(0,0,0,0.08)]" style={{ borderRadius: '2.5rem' }}>
 
         {/* ===== FORM PANEL ===== */}
@@ -52,215 +170,309 @@ export const LoginPage = ({
           style={{
             background: 'linear-gradient(180deg, #F5EFEB 0%, #EDE7E0 100%)',
             fontFamily: "'IBM Plex Arabic', sans-serif",
+            maxWidth: '600px',
           }}
         >
-          {/* Back Button */}
-          <a
-            href="/"
-            className="absolute top-8 right-8 p-3 rounded-full bg-white/50 hover:bg-white shadow-sm transition-all duration-300 group z-10"
-            aria-label="العودة للرئيسية"
-          >
-            <ArrowRight className="w-5 h-5 text-[#111] group-hover:translate-x-0.5 transition-transform" />
-          </a>
-          {/* Everything in one centered block */}
-          <div className="w-full max-w-[380px]">
+          {/* Back Button for OTP Step */}
+          {step === 'otp' && (
+            <button
+              onClick={() => setStep('email')}
+              className="absolute top-8 right-8 p-3 rounded-full bg-white/50 hover:bg-white shadow-sm transition-all duration-300 group z-10"
+              aria-label="العودة"
+            >
+              <ArrowRight className="w-5 h-5 text-[#111] group-hover:translate-x-0.5 transition-transform" />
+            </button>
+          )}
 
+          {/* Back Button for Home */}
+          {step === 'email' && (
+            <Link
+              href="/"
+              className="absolute top-8 right-8 p-3 rounded-full bg-white/50 hover:bg-white shadow-sm transition-all duration-300 group z-10"
+              aria-label="العودة للرئيسية"
+            >
+              <ArrowRight className="w-5 h-5 text-[#111] group-hover:translate-x-0.5 transition-transform" />
+            </Link>
+          )}
+
+          <div className="w-full max-w-[380px]">
             {/* Brand Logo */}
             <div className="animate-element animate-delay-100 flex justify-center mb-10">
               <Logo className="w-32 h-auto text-[#111]" />
             </div>
 
             {/* Heading */}
-            <div className="text-center" style={{ marginBottom: '60px' }}>
+            <div className="text-center" style={{ marginBottom: '40px' }}>
               <h1
-                className="animate-element animate-delay-100 text-3xl md:text-[2.5rem] font-bold tracking-tight leading-tight"
+                className="animate-element animate-delay-100 text-3xl md:text-[2.2rem] font-bold tracking-tight leading-tight"
                 style={{ 
                   fontFamily: "'IBM Plex Arabic', sans-serif", 
                   color: '#111',
-                  marginBottom: '20px'
+                  marginBottom: '16px'
                 }}
               >
-                {title}
+                {step === 'email' ? title : "رمز التحقق"}
               </h1>
               <p
                 className="animate-element animate-delay-200 text-sm leading-relaxed"
                 style={{ color: '#888', fontFamily: "'IBM Plex Arabic', sans-serif" }}
               >
-                {description}
+                {step === 'email' ? description : `تم إرسال رمز التحقق إلى ${email}`}
               </p>
             </div>
 
-            {/* Form fields — using flex gap for proper spacing */}
-            <form className="flex flex-col gap-6 mb-8" onSubmit={onLogin}>
-
-              {/* Email */}
-              <div className="animate-element animate-delay-300">
-                <label
-                  className="text-sm font-semibold block"
-                  style={{ 
-                    color: '#666', 
-                    fontFamily: "'IBM Plex Arabic', sans-serif",
-                    paddingRight: '32px',
-                    marginBottom: '16px'
-                  }}
-                >
-                  البريد الإلكتروني
-                </label>
-                <Input
-                  name="email"
-                  type="email"
-                  placeholder="أدخل بريدك الإلكتروني"
-                  className="h-[60px] pl-6 text-base border-none shadow-sm focus-visible:ring-2 focus-visible:ring-[#F1B497]/80"
+            {/* STEP 1: EMAIL ENTRY */}
+            {step === 'email' && (
+              <div className="flex flex-col gap-6 w-full">
+                {/* Nafath CTA - Solid official Teal Green for high trust */}
+                <button
+                  type="button"
+                  onClick={openNafathModal}
+                  className="animate-element animate-delay-300 w-full h-[60px] text-lg font-bold transition-all duration-300 hover:scale-[1.02] hover:shadow-lg active:scale-[0.98] cursor-pointer flex items-center justify-center gap-3 text-white"
                   style={{
-                    background: '#FFFFFF',
-                    color: '#111',
+                    background: '#00897B',
                     borderRadius: '99px',
-                    paddingRight: '48px'
-                  }}
-                />
-              </div>
-
-              {/* Password */}
-              <div className="animate-element animate-delay-400">
-                <label
-                  className="text-sm font-semibold block"
-                  style={{ 
-                    color: '#666', 
                     fontFamily: "'IBM Plex Arabic', sans-serif",
-                    paddingRight: '32px',
-                    marginBottom: '16px'
                   }}
                 >
-                  كلمة المرور
-                </label>
-                <div className="relative">
-                  <Input
-                    name="password"
-                    type={showPassword ? 'text' : 'password'}
-                    placeholder="أدخل كلمة المرور"
-                    className="h-[60px] pl-16 text-base border-none shadow-sm focus-visible:ring-2 focus-visible:ring-[#F1B497]/80"
+                  <KeyRound className="w-5 h-5 text-white" />
+                  تسجيل الدخول عبر نفاذ
+                </button>
+
+                {/* Divider */}
+                <div className="animate-element animate-delay-400 flex items-center gap-6 my-2">
+                  <span className="flex-1 h-[1px]" style={{ background: 'rgba(0,0,0,0.1)' }} />
+                  <span className="text-xs text-neutral-500 font-semibold whitespace-nowrap">أو الدخول بالبريد الإلكتروني</span>
+                  <span className="flex-1 h-[1px]" style={{ background: 'rgba(0,0,0,0.1)' }} />
+                </div>
+
+                {/* Email Login Form */}
+                <form className="flex flex-col gap-6" onSubmit={handleSendOtp}>
+                  <div className="animate-element animate-delay-500">
+                    <label
+                      className="text-sm font-semibold block"
+                      style={{ 
+                        color: '#666', 
+                        fontFamily: "'IBM Plex Arabic', sans-serif",
+                        paddingRight: '20px',
+                        marginBottom: '12px'
+                      }}
+                    >
+                      البريد الإلكتروني
+                    </label>
+                    <Input
+                      name="email"
+                      type="email"
+                      required
+                      value={email}
+                      onChange={(e) => setEmail(e.target.value)}
+                      placeholder="name@example.com"
+                      className="h-[60px] pl-6 text-base border-none shadow-sm focus-visible:ring-2 focus-visible:ring-[#00897B]/50"
+                      style={{
+                        background: '#FFFFFF',
+                        color: '#111',
+                        borderRadius: '99px',
+                        paddingRight: '30px'
+                      }}
+                    />
+                  </div>
+
+                  <button
+                    type="submit"
+                    disabled={loading}
+                    className="animate-element animate-delay-600 w-full h-[60px] mt-2 text-lg font-bold transition-all duration-300 hover:scale-[1.02] hover:shadow-lg active:scale-[0.98] cursor-pointer flex items-center justify-center"
                     style={{
-                      background: '#FFFFFF',
-                      color: '#111',
+                      background: '#111',
+                      color: '#F5EFEB',
                       borderRadius: '99px',
-                      paddingRight: '48px'
+                      fontFamily: "'IBM Plex Arabic', sans-serif",
                     }}
-                  />
+                  >
+                    {loading ? "جاري الإرسال..." : "إرسال رمز التحقق"}
+                  </button>
+                </form>
+              </div>
+            )}
+
+            {/* STEP 2: OTP VERIFICATION */}
+            {step === 'otp' && (
+              <form className="flex flex-col gap-6" onSubmit={handleVerifyOtp}>
+                <div className="animate-element animate-delay-300 flex justify-between gap-2" dir="ltr">
+                  {otp.map((digit, index) => (
+                    <input
+                      key={index}
+                      id={`otp-${index}`}
+                      type="text"
+                      maxLength={1}
+                      value={digit}
+                      onChange={(e) => handleOtpChange(index, e.target.value)}
+                      onKeyDown={(e) => handleKeyDown(index, e)}
+                      className="w-12 h-14 text-center text-xl font-bold border border-neutral-300 rounded-lg focus:outline-none focus:border-[#006C35] focus:ring-2 focus:ring-[#006C35]/20 bg-white text-black"
+                    />
+                  ))}
+                </div>
+
+                <button
+                  type="submit"
+                  disabled={loading}
+                  className="animate-element animate-delay-400 w-full h-[60px] mt-2 text-lg font-bold transition-all duration-300 hover:scale-[1.02] hover:shadow-lg active:scale-[0.98] cursor-pointer flex items-center justify-center"
+                  style={{
+                    background: '#111',
+                    color: '#F5EFEB',
+                    borderRadius: '99px',
+                    fontFamily: "'IBM Plex Arabic', sans-serif",
+                  }}
+                >
+                  {loading ? "جاري التحقق..." : "تأكيد الرمز"}
+                </button>
+
+                <div className="text-center mt-2">
                   <button
                     type="button"
-                    onClick={() => setShowPassword(!showPassword)}
-                    className="absolute inset-y-0 end-5 flex items-center hover:opacity-75 transition-opacity"
+                    onClick={() => {
+                      toast.success("تم إعادة إرسال الرمز", "تحقق من بريدك الإلكتروني");
+                    }}
+                    className="text-sm font-semibold underline text-neutral-600 hover:text-black"
                   >
-                    {showPassword
-                      ? <EyeOff className="w-5 h-5 text-gray-400" />
-                      : <Eye className="w-5 h-5 text-gray-400" />
-                    }
+                    إعادة إرسال الرمز
                   </button>
                 </div>
-              </div>
-
-              {/* Submit button */}
-              <button
-                type="submit"
-                className="animate-element animate-delay-500 w-full h-[60px] mt-2 text-lg font-bold transition-all duration-300 hover:scale-[1.02] hover:shadow-lg active:scale-[0.98] cursor-pointer"
-                style={{
-                  background: '#111',
-                  color: '#F5EFEB',
-                  borderRadius: '99px',
-                  fontFamily: "'IBM Plex Arabic', sans-serif",
-                }}
-              >
-                تسجيل الدخول
-              </button>
-            </form>
-
-            {/* Divider */}
-            <div 
-              className="animate-element animate-delay-600 flex items-center gap-10" 
-              style={{ marginTop: '48px', marginBottom: '32px' }}
-              id="refined-spacing-divider"
-            >
-              <span className="flex-1 h-[1.5px]" style={{ background: 'rgba(0,0,0,0.1)' }} />
-              <span
-                className="text-sm whitespace-nowrap font-medium"
-                style={{ color: '#888', fontFamily: "'IBM Plex Arabic', sans-serif" }}
-              >
-                أو المتابعة باستخدام
-              </span>
-              <span className="flex-1 h-[1.5px]" style={{ background: 'rgba(0,0,0,0.1)' }} />
-            </div>
-
-            {/* Social buttons — side by side */}
-            <div className="animate-element animate-delay-700 flex gap-4 mb-8">
-              <button
-                type="button"
-                onClick={onAppleLogin}
-                className="flex-1 flex items-center justify-center gap-1.5 h-[56px] text-sm font-semibold transition-all duration-300 hover:scale-[1.02] hover:shadow-md active:scale-[0.98] cursor-pointer"
-                style={{ background: '#FFFFFF', color: '#111', borderRadius: '99px' }}
-              >
-                <AppleIcon />
-                Apple
-              </button>
-              <button
-                type="button"
-                onClick={onGoogleLogin}
-                className="flex-1 flex items-center justify-center gap-1.5 h-[56px] text-sm font-semibold transition-all duration-300 hover:scale-[1.02] hover:shadow-md active:scale-[0.98] cursor-pointer"
-                style={{ background: '#FFFFFF', color: '#111', borderRadius: '99px' }}
-              >
-                <GoogleIcon />
-                Google
-              </button>
-            </div>
-
-            {/* Footer row — aligned with buttons */}
-            <div
-              className="animate-element animate-delay-800 flex gap-4 text-[13px]"
-              style={{ 
-                color: '#777', 
-                fontFamily: "'IBM Plex Arabic', sans-serif",
-                marginTop: '32px' 
-              }}
-            >
-              <div className="flex-1 text-center">
-                <p>
-                  مستخدم جديد؟{' '}
-                  <a
-                    href="#"
-                    onClick={(e) => { e.preventDefault(); onCreateAccount?.(); }}
-                    className="font-bold underline transition-colors"
-                    style={{ color: '#111' }}
-                  >
-                    إنشاء حساب
-                  </a>
-                </p>
-              </div>
-              <div className="flex-1 text-center">
-                <a
-                  href="#"
-                  onClick={(e) => { e.preventDefault(); onResetPassword?.(); }}
-                  className="font-medium underline transition-colors hover:text-[#111]"
-                >
-                  نسيت كلمة المرور؟
-                </a>
-              </div>
-            </div>
+              </form>
+            )}
           </div>
         </section>
 
-        {/* ===== HERO VIDEO PANEL ===== */}
-        <section className="hidden md:block flex-1 relative overflow-hidden bg-white">
+        {/* ===== HERO PANEL ===== */}
+        <section className="hidden md:flex flex-1 relative overflow-hidden bg-neutral-100" style={{ minWidth: '40%', minHeight: '85vh' }}>
           <video
+            ref={videoRef}
             autoPlay
             loop
             muted
             playsInline
             className="absolute inset-0 w-full h-full object-cover"
+            style={{ display: 'block' }}
           >
-            <source src="/musr_web.mp4" type="video/mp4" />
+            <source src="/ad2.mp4" type="video/mp4" />
           </video>
           <div className="absolute inset-0 bg-gradient-to-t from-black/10 via-transparent to-transparent pointer-events-none" />
         </section>
       </div>
+
+      {/* ===== REALISTIC NAFATH POPUP MODAL ===== */}
+      {showNafathModal && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm p-4 animate-fadeIn">
+          <div 
+            className="w-full max-w-[480px] bg-white shadow-2xl border border-neutral-100 flex flex-col relative overflow-hidden" 
+            style={{ borderRadius: '1.5rem', fontFamily: "'IBM Plex Arabic', sans-serif" }}
+          >
+            {/* Modal Header Decorative Bar */}
+            <div className="h-2 w-full bg-[#00897B]" />
+            
+            {/* Close Button */}
+            <button 
+              onClick={() => setShowNafathModal(false)}
+              className="absolute top-6 right-6 p-2 rounded-full text-neutral-400 hover:text-neutral-700 hover:bg-neutral-100 transition-colors"
+            >
+              <X className="w-5 h-5" />
+            </button>
+
+            {/* Portal Content */}
+            <div className="p-8 flex flex-col items-center">
+              {/* Nafath Logo */}
+              <img 
+                src="/nafath.svg" 
+                alt="نفاذ" 
+                className="h-16 w-auto object-contain mb-4"
+              />
+              
+              <div className="text-center mb-6">
+                <h2 className="text-lg font-bold text-[#004D40] mb-1">بوابة النفاذ الوطني الموحد</h2>
+                <p className="text-xs text-neutral-500">الخدمة الوطنية للتحقق من الهوية الرقمية</p>
+              </div>
+
+              {/* ID ENTRY STEP */}
+              {nafathStep === 'id' && (
+                <form onSubmit={handleNafathSubmit} className="w-full flex flex-col gap-5">
+                  <div className="bg-[#E0F2F1]/50 p-4 rounded-xl text-[#00695C] text-xs leading-relaxed text-center mb-1">
+                    أدخل رقم هويتك الوطنية أو الإقامة لتلقي طلب التحقق على تطبيق نفاذ في هاتفك المحمول.
+                  </div>
+
+                  <div className="flex flex-col gap-2">
+                    <label className="text-xs font-bold text-neutral-600 pr-2">رقم الهوية الوطنية / الإقامة</label>
+                    <input
+                      type="text"
+                      required
+                      maxLength={10}
+                      value={nationalId}
+                      onChange={(e) => setNationalId(e.target.value.replace(/\D/g, ''))}
+                      placeholder="الرجاء إدخال رقم الهوية"
+                      className={`h-14 w-full px-4 text-center border border-neutral-300 focus:outline-none focus:border-[#00897B] focus:ring-2 focus:ring-[#00897B]/20 bg-white text-black transition-all duration-200 ${nationalId ? 'tracking-widest text-lg font-bold' : 'text-sm font-medium'}`}
+                      style={{ borderRadius: '0.75rem', fontFamily: "'IBM Plex Arabic', sans-serif" }}
+                    />
+                  </div>
+
+                  <button
+                    type="submit"
+                    disabled={loading}
+                    className="w-full h-14 bg-[#00897B] hover:bg-[#00695C] text-white text-base font-bold transition-all duration-300 active:scale-[0.98] cursor-pointer flex items-center justify-center gap-2"
+                    style={{ borderRadius: '0.75rem' }}
+                  >
+                    {loading ? "جاري الاتصال بالنظام..." : "تسجيل الدخول"}
+                  </button>
+
+                  <div className="text-center text-[10px] text-neutral-400 mt-2">
+                    جميع البيانات مشفرة وآمنة تماماً وفقاً لمعايير الهيئة السعودية للبيانات والذكاء الاصطناعي (سدايا).
+                  </div>
+                </form>
+              )}
+
+              {/* CONFIRMATION SCREEN */}
+              {nafathStep === 'confirm' && (
+                <div className="w-full flex flex-col items-center text-center">
+                  <div className="flex items-center justify-center gap-2 text-[#00897B] mb-4">
+                    <Smartphone className="w-5 h-5 animate-bounce" />
+                    <span className="text-sm font-bold">يرجى فتح تطبيق نفاذ على جوالك</span>
+                  </div>
+
+                  <p className="text-xs text-neutral-600 leading-relaxed mb-6 px-4">
+                    قم بالموافقة على طلب تسجيل الدخول الوارد، ثم اختر الرقم الموضح أدناه لإتمام عملية الدخول بنجاح.
+                  </p>
+
+                  {/* Gigantic Code display */}
+                  <div className="relative flex items-center justify-center mb-6">
+                    {/* Pulsing ring */}
+                    <div className="absolute inset-0 w-28 h-28 rounded-full border-4 border-[#00897B]/30 animate-ping" />
+                    
+                    <div className="w-28 h-28 rounded-full bg-[#E0F2F1] border-4 border-[#00897B] flex items-center justify-center z-10 shadow-lg">
+                      <span className="text-4xl font-extrabold text-[#004D40] tracking-wider">{confirmNumber}</span>
+                    </div>
+                  </div>
+
+                  {/* Countdown progress bar */}
+                  <div className="w-full max-w-[200px] mb-4">
+                    <div className="h-1.5 w-full bg-neutral-100 rounded-full overflow-hidden">
+                      <div 
+                        className="h-full bg-[#00897B] transition-all duration-1000 ease-linear"
+                        style={{ width: `${(countdown / 60) * 100}%` }}
+                      />
+                    </div>
+                  </div>
+
+                  <p className="text-xs text-neutral-400">
+                    رمز التحقق صالح لمدة: <span className="font-bold text-[#00897B]">{countdown}</span> ثانية
+                  </p>
+
+                  <div className="mt-8 flex justify-center items-center gap-2 text-xs text-neutral-500">
+                    <div className="w-2 h-2 rounded-full bg-[#00897B] animate-pulse" />
+                    بانتظار تأكيدك عبر التطبيق...
+                  </div>
+                </div>
+              )}
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 };

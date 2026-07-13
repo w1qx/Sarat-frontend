@@ -53,7 +53,7 @@ const Navbar = () => {
         </nav>
 
         <div className="flex items-center gap-2 lg:gap-4">
-          <Link href="/advisor" className="navbar-notch__cta" onClick={() => setIsMobileOpen(false)}>
+          <Link href="/login" className="navbar-notch__cta" onClick={() => setIsMobileOpen(false)}>
             ابدأ الآن
           </Link>
 

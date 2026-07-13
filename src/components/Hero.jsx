@@ -21,7 +21,7 @@ const Hero = () => {
             </h1>
             
             <div className="hero__cta">
-              <Link href="/advisor" className="ts-btn ts-btn--fill">
+              <Link href="/login" className="ts-btn ts-btn--fill">
                 حلّل وضعك المالي
               </Link>
             </div>

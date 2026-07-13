@@ -352,11 +352,35 @@ export default function ConversationPage() {
     );
   }
 
-  // Review mode
-  if (reviewMode) {
-    return (
-      <div className="flex-1 flex flex-col max-w-[820px] mx-auto w-full px-4 py-6">
-        <div className="bg-white rounded-2xl border border-border p-6 sm:p-8 animate-fade-in-up">
+
+
+  return (
+    <div 
+      ref={containerRef}
+      onMouseMove={handleMouseMove}
+      className="flex-1 flex items-start justify-center p-4 sm:p-6 w-full relative overflow-hidden bg-[#faf8f5] min-h-screen animate-fade-in"
+    >
+      {/* Background Grid Pattern (faint static grid) */}
+      <div className="absolute -inset-y-96 inset-x-0 z-0 opacity-[0.25] pointer-events-none">
+        <GridPattern offsetX={gridOffsetX} offsetY={gridOffsetY} />
+      </div>
+      
+      {/* Background Spotlight Reveal Grid */}
+      <motion.div 
+        className="absolute -inset-y-96 inset-x-0 z-0 opacity-80 pointer-events-none"
+        style={{ maskImage, WebkitMaskImage: maskImage }}
+      >
+        <GridPattern offsetX={gridOffsetX} offsetY={gridOffsetY} />
+      </motion.div>
+
+      {/* Decorative Glow Orbs */}
+      <div className="absolute inset-0 pointer-events-none z-0">
+        <div className="absolute right-[-10%] top-[-10%] w-[35%] h-[35%] rounded-full bg-orange/15 blur-[120px]" />
+        <div className="absolute left-[-10%] bottom-[-15%] w-[35%] h-[35%] rounded-full bg-navy/10 blur-[120px]" />
+      </div>
+
+      {reviewMode ? (
+        <div className="w-full max-w-[820px] relative bg-white border border-border rounded-[32px] p-6 sm:p-8 shadow-[0_25px_60px_rgba(8,47,62,0.15)] z-10 animate-fade-in-up mt-[900px] md:mt-[1200px] mx-auto" dir="rtl">
           <div className="flex items-center gap-3 mb-6">
             <div className="w-10 h-10 rounded-xl bg-purple-light flex items-center justify-center">
               <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#8B82D8" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
@@ -412,36 +436,8 @@ export default function ConversationPage() {
             </button>
           </div>
         </div>
-      </div>
-    );
-  }
-
-  return (
-    <div 
-      ref={containerRef}
-      onMouseMove={handleMouseMove}
-      className="flex-1 flex items-center justify-center p-4 sm:p-6 w-full relative overflow-hidden bg-[#faf8f5] min-h-screen animate-fade-in"
-    >
-      {/* Background Grid Pattern (faint static grid) */}
-      <div className="absolute inset-0 z-0 opacity-[0.25] pointer-events-none">
-        <GridPattern offsetX={gridOffsetX} offsetY={gridOffsetY} />
-      </div>
-      
-      {/* Background Spotlight Reveal Grid */}
-      <motion.div 
-        className="absolute inset-0 z-0 opacity-80 pointer-events-none"
-        style={{ maskImage, WebkitMaskImage: maskImage }}
-      >
-        <GridPattern offsetX={gridOffsetX} offsetY={gridOffsetY} />
-      </motion.div>
-
-      {/* Decorative Glow Orbs */}
-      <div className="absolute inset-0 pointer-events-none z-0">
-        <div className="absolute right-[-10%] top-[-10%] w-[35%] h-[35%] rounded-full bg-orange/15 blur-[120px]" />
-        <div className="absolute left-[-10%] bottom-[-15%] w-[35%] h-[35%] rounded-full bg-navy/10 blur-[120px]" />
-      </div>
-
-      <div className="flex flex-col md:flex-row items-stretch w-full max-w-[1100px] h-[680px] max-h-[85vh] relative bg-slate-50/95 border border-border rounded-[32px] p-4 md:p-5 gap-4 md:gap-5 shadow-[0_25px_60px_rgba(8,47,62,0.15)] z-10 mt-48 md:mt-80" dir="rtl">
+      ) : (
+        <div className="flex flex-col md:flex-row items-stretch w-full max-w-[1100px] h-[680px] max-h-[85vh] relative bg-slate-50/95 border border-border rounded-[32px] p-4 md:p-5 gap-4 md:gap-5 shadow-[0_25px_60px_rgba(8,47,62,0.15)] z-10 mt-[900px] md:mt-[1200px]" dir="rtl">
         
         {/* SAMA Sidebar - Right Column */}
         <aside className="w-full md:w-[280px] flex flex-col text-right justify-between shrink-0">
@@ -729,6 +725,7 @@ export default function ConversationPage() {
         )}
       </div>
       </div>
+      )}
     </div>
   );
 }

@@ -1,18 +1,21 @@
 "use client";
 
+import "../tamweel.css";
 import { useAppStore } from "@/store/useAppStore";
-import Header from "@/components/Header";
+import Navbar from "@/components/Navbar";
 import ConversationPage from "@/components/ConversationPage";
 import AnalysisPage from "@/components/AnalysisPage";
 import OffersPage from "@/components/OffersPage";
 import AnalyzingOverlay from "@/components/AnalyzingOverlay";
+import { OpticalBezel } from "@/components/ui/optical-bezel";
 
 export default function AdvisorPage() {
   const { currentStep, isAnalyzing } = useAppStore();
 
   return (
-    <div className="min-h-screen flex flex-col bg-warm-bg overflow-x-hidden">
-      <Header />
+    <div className="tamweel-theme min-h-screen relative flex flex-col overflow-x-hidden !bg-[#faf8f5]">
+      <OpticalBezel />
+      <Navbar />
       <main className="flex-1 flex flex-col pt-14 sm:pt-16">
         {isAnalyzing ? (
           <AnalyzingOverlay />

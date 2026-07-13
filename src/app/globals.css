@@ -19,15 +19,19 @@
   --color-danger: #C0392B;
   --color-danger-bg: #FDEEEC;
   --font-sans: 'IBM Plex Sans Arabic', sans-serif;
+  --color-cream: #F5EFEB;
 }
 
 * {
   box-sizing: border-box;
 }
 
+html, body {
+  background-color: #faf8f5 !important;
+}
+
 body {
   font-family: 'IBM Plex Sans Arabic', sans-serif;
-  background-color: #F7F5F2;
   color: #132D38;
   direction: rtl;
 }

@@ -420,7 +420,7 @@ export default function ConversationPage() {
     <div 
       ref={containerRef}
       onMouseMove={handleMouseMove}
-      className="flex-1 flex items-center justify-center p-4 sm:p-6 w-full relative overflow-hidden bg-[#faf8f5] min-h-screen animate-fade-in"
+      className="flex-1 flex items-start justify-center p-4 sm:p-6 w-full relative overflow-hidden bg-[#faf8f5] min-h-screen animate-fade-in pt-24 md:pt-32"
     >
       {/* Background Grid Pattern (faint static grid) */}
       <div className="absolute inset-0 z-0 opacity-[0.25] pointer-events-none">

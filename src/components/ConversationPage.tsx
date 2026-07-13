@@ -385,11 +385,11 @@ export default function ConversationPage() {
   }
 
   return (
-    <div className="flex-1 flex items-center justify-center p-4 sm:p-6 w-full">
-      <div className="flex flex-col md:flex-row items-stretch w-full max-w-4xl h-[620px] max-h-[80vh] relative">
+    <div className="flex-1 flex items-center justify-center p-4 sm:p-6 w-full animate-fade-in">
+      <div className="flex flex-col md:flex-row items-stretch w-full max-w-[1100px] h-[680px] max-h-[85vh] relative bg-slate-50/90 border border-border rounded-[32px] p-4 md:p-5 gap-4 md:gap-5 shadow-[0_25px_60px_rgba(8,47,62,0.15)]" dir="rtl">
         
-        {/* SAMA Sidebar - Right Side (lower layer) */}
-        <aside className="w-full md:w-[280px] bg-slate-50/90 border border-border border-e-0 rounded-r-3xl p-5 flex flex-col shrink-0 text-right justify-between relative z-0 md:my-4 md:-me-4 shadow-sm" dir="rtl">
+        {/* SAMA Sidebar - Right Column */}
+        <aside className="w-full md:w-[280px] flex flex-col text-right justify-between shrink-0">
           <div>
             {/* Logo & title */}
             <div className="flex items-center gap-3.5 mb-5 justify-start">
@@ -442,8 +442,8 @@ export default function ConversationPage() {
           </div>
         </aside>
 
-        {/* Chat Window - Left Side (elevated layer) */}
-        <div className="flex-1 flex flex-col min-w-0 bg-white rounded-3xl border border-border shadow-[0_20px_50px_rgba(8,47,62,0.12)] relative z-10 overflow-hidden">
+        {/* Chat Window - Left Side (nested inside SAMA container) */}
+        <div className="flex-1 flex flex-col min-w-0 bg-white rounded-[24px] border border-border/85 shadow-[0_15px_40px_rgba(8,47,62,0.08)] overflow-hidden">
           {/* Header */}
           <header className="flex items-center justify-between gap-4 border-b border-border/60 px-5 py-4 bg-white shrink-0">
           <div className="flex items-center gap-3">

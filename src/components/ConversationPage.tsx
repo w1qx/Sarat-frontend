@@ -1,9 +1,15 @@
 "use client";
 
-import { useState, useRef, useEffect, useCallback } from "react";
+import React, { useState, useRef, useEffect, useCallback } from "react";
 import { useAppStore } from "@/store/useAppStore";
 import { questions } from "@/data/questions";
 import { toast } from "@/lib/toast";
+import { 
+  motion, 
+  useMotionValue, 
+  useMotionTemplate, 
+  useAnimationFrame 
+} from "framer-motion";
 
 function formatNumber(val: string): string {
   const num = val.replace(/[^0-9]/g, "");
@@ -18,6 +24,32 @@ interface ChatMessage {
 }
 
 export default function ConversationPage() {
+  const containerRef = useRef<HTMLDivElement>(null);
+
+  const mouseX = useMotionValue(0);
+  const mouseY = useMotionValue(0);
+
+  const handleMouseMove = (e: React.MouseEvent<HTMLDivElement>) => {
+    const { left, top } = e.currentTarget.getBoundingClientRect();
+    mouseX.set(e.clientX - left);
+    mouseY.set(e.clientY - top);
+  };
+
+  const gridOffsetX = useMotionValue(0);
+  const gridOffsetY = useMotionValue(0);
+
+  const speedX = 0.5; 
+  const speedY = 0.5;
+
+  useAnimationFrame(() => {
+    const currentX = gridOffsetX.get();
+    const currentY = gridOffsetY.get();
+    gridOffsetX.set((currentX + speedX) % 40);
+    gridOffsetY.set((currentY + speedY) % 40);
+  });
+
+  const maskImage = useMotionTemplate`radial-gradient(300px circle at ${mouseX}px ${mouseY}px, black, transparent)`;
+
   const {
     currentQuestion,
     setCurrentQuestion,
@@ -385,8 +417,31 @@ export default function ConversationPage() {
   }
 
   return (
-    <div className="flex-1 flex items-center justify-center p-4 sm:p-6 w-full animate-fade-in">
-      <div className="flex flex-col md:flex-row items-stretch w-full max-w-[1100px] h-[680px] max-h-[85vh] relative bg-slate-50/90 border border-border rounded-[32px] p-4 md:p-5 gap-4 md:gap-5 shadow-[0_25px_60px_rgba(8,47,62,0.15)]" dir="rtl">
+    <div 
+      ref={containerRef}
+      onMouseMove={handleMouseMove}
+      className="flex-1 flex items-center justify-center p-4 sm:p-6 w-full relative overflow-hidden bg-[#faf8f5] min-h-screen animate-fade-in"
+    >
+      {/* Background Grid Pattern (faint static grid) */}
+      <div className="absolute inset-0 z-0 opacity-[0.08] pointer-events-none">
+        <GridPattern offsetX={gridOffsetX} offsetY={gridOffsetY} />
+      </div>
+      
+      {/* Background Spotlight Reveal Grid */}
+      <motion.div 
+        className="absolute inset-0 z-0 opacity-50 pointer-events-none"
+        style={{ maskImage, WebkitMaskImage: maskImage }}
+      >
+        <GridPattern offsetX={gridOffsetX} offsetY={gridOffsetY} />
+      </motion.div>
+
+      {/* Decorative Glow Orbs */}
+      <div className="absolute inset-0 pointer-events-none z-0">
+        <div className="absolute right-[-10%] top-[-10%] w-[35%] h-[35%] rounded-full bg-orange/15 blur-[120px]" />
+        <div className="absolute left-[-10%] bottom-[-15%] w-[35%] h-[35%] rounded-full bg-navy/10 blur-[120px]" />
+      </div>
+
+      <div className="flex flex-col md:flex-row items-stretch w-full max-w-[1100px] h-[680px] max-h-[85vh] relative bg-slate-50/95 border border-border rounded-[32px] p-4 md:p-5 gap-4 md:gap-5 shadow-[0_25px_60px_rgba(8,47,62,0.15)] z-10" dir="rtl">
         
         {/* SAMA Sidebar - Right Column */}
         <aside className="w-full md:w-[280px] flex flex-col text-right justify-between shrink-0">
@@ -677,4 +732,30 @@ export default function ConversationPage() {
     </div>
   );
 }
+
+const GridPattern = ({ offsetX, offsetY }: { offsetX: any; offsetY: any }) => {
+  return (
+    <svg className="w-full h-full">
+      <defs>
+        <motion.pattern
+          id="grid-pattern"
+          width="40"
+          height="40"
+          patternUnits="userSpaceOnUse"
+          x={offsetX}
+          y={offsetY}
+        >
+          <path
+            d="M 40 0 L 0 0 0 40"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="1"
+            className="text-navy/10" 
+          />
+        </motion.pattern>
+      </defs>
+      <rect width="100%" height="100%" fill="url(#grid-pattern)" />
+    </svg>
+  );
+};
 

@@ -20,21 +20,21 @@ export default function PastAnalysesSection({ analyses }: { analyses: AnalysisSu
       </p>
 
       {analyses.length === 0 ? (
-        <div className="bg-white rounded-2xl border border-dashed border-border p-8 text-center">
+        <div className="bg-white rounded-[15px] border border-dashed border-border p-8 text-center">
           <p className="text-sm font-semibold text-navy mb-1">لم تجرِ أي تحليل بعد</p>
           <p className="text-xs text-text-secondary leading-relaxed mb-4">
             ابدأ تحليلك الأول لتعرف أثر التمويل على وضعك قبل أن تلتزم به.
           </p>
           <Link
             href="/advisor"
-            className="inline-flex items-center gap-2 min-h-[44px] px-5 bg-orange hover:bg-orange-hover text-white text-sm font-semibold rounded-xl transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-orange"
+            className="inline-flex items-center gap-2 min-h-[44px] px-5 bg-orange hover:bg-orange-hover text-white text-sm font-semibold rounded-[15px] transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-orange"
           >
             ابدأ تحليلاً جديداً
           </Link>
         </div>
       ) : (
         <motion.ul
-          className="bg-white rounded-2xl border border-border overflow-hidden divide-y divide-border/60"
+          className="bg-white rounded-[15px] border border-border overflow-hidden divide-y divide-border/60"
           variants={{ visible: { transition: { staggerChildren: 0.06, delayChildren: 0.05 } } }}
           initial="hidden"
           animate="visible"
@@ -57,7 +57,7 @@ export default function PastAnalysesSection({ analyses }: { analyses: AnalysisSu
                 href={analysisHref(analysis.id)}
                 className={`group flex items-center gap-4 p-4 sm:px-5 border-s-[3px] ${RISK_RAIL[analysis.overallRisk]} transition-colors hover:bg-warm-bg/60 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-navy`}
               >
-                <span className="w-10 h-10 shrink-0 rounded-xl bg-purple-light text-purple flex items-center justify-center" aria-hidden="true">
+                <span className="w-10 h-10 shrink-0 rounded-[15px] bg-purple-light text-purple flex items-center justify-center" aria-hidden="true">
                   <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
                     <line x1="18" y1="20" x2="18" y2="10" />
                     <line x1="12" y1="20" x2="12" y2="4" />

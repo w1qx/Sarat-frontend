@@ -49,7 +49,7 @@ export default function HealthGauge({ indicator }: { indicator: FinancialIndicat
   const fraction = score === 0 ? 1 : progress / score;
 
   return (
-    <section className="bg-white rounded-2xl border border-border shadow-[0_1px_3px_rgba(8,47,62,0.06),0_8px_24px_-12px_rgba(8,47,62,0.12)]">
+    <section className="bg-white rounded-[15px] border border-border shadow-[0_1px_3px_rgba(8,47,62,0.06),0_8px_24px_-12px_rgba(8,47,62,0.12)]">
       <div className="p-6 sm:p-8 flex flex-col md:flex-row md:items-center gap-8">
         {/* Gauge */}
         <div className="shrink-0 mx-auto md:mx-0">
@@ -105,7 +105,7 @@ export default function HealthGauge({ indicator }: { indicator: FinancialIndicat
           <p className="text-sm text-text-secondary leading-relaxed mb-5">{indicator.message}</p>
 
           {/* DBR against the SAMA cap */}
-          <div className="bg-warm-bg rounded-xl border border-border/60 p-4">
+          <div className="bg-warm-bg rounded-[15px] border border-border/60 p-4">
             <div className="flex items-baseline justify-between gap-2 mb-2">
               <span className="text-xs text-text-secondary">نسبة الالتزامات من دخلك (DBR)</span>
               <span className="text-base font-bold text-navy" style={NUM}>

@@ -15,17 +15,17 @@ import PastAnalysesSection from "./PastAnalysesSection";
 function DashboardSkeleton() {
   return (
     <div className="space-y-8 animate-pulse-gentle" aria-hidden="true">
-      <div className="h-[264px] rounded-2xl border border-border bg-white" />
+      <div className="h-[264px] rounded-[15px] border border-border bg-white" />
       <div>
         <div className="h-4 w-32 rounded bg-border/70 mb-4" />
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
-          <div className="h-[196px] rounded-2xl border border-border bg-white" />
-          <div className="h-[196px] rounded-2xl border border-border bg-white" />
+          <div className="h-[196px] rounded-[15px] border border-border bg-white" />
+          <div className="h-[196px] rounded-[15px] border border-border bg-white" />
         </div>
       </div>
       <div>
         <div className="h-4 w-32 rounded bg-border/70 mb-4" />
-        <div className="h-[216px] rounded-2xl border border-border bg-white" />
+        <div className="h-[216px] rounded-[15px] border border-border bg-white" />
       </div>
     </div>
   );
@@ -80,7 +80,7 @@ export default function DashboardScreen() {
         </div>
         <Link
           href="/advisor"
-          className="inline-flex items-center justify-center gap-2 shrink-0 min-h-[48px] px-6 bg-orange hover:bg-orange-hover text-white font-semibold rounded-2xl shadow-sm transition-all duration-200 hover:shadow-md active:scale-[0.99] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-orange"
+          className="inline-flex items-center justify-center gap-2 shrink-0 min-h-[48px] px-6 bg-orange hover:bg-orange-hover text-white font-semibold rounded-[15px] shadow-sm transition-all duration-200 hover:shadow-md active:scale-[0.99] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-orange"
         >
           <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
             <line x1="12" y1="5" x2="12" y2="19" />
@@ -91,14 +91,14 @@ export default function DashboardScreen() {
       </header>
 
       {failed ? (
-        <div role="alert" className="rounded-2xl border border-danger/30 bg-danger-bg/60 p-6 text-center">
+        <div role="alert" className="rounded-[15px] border border-danger/30 bg-danger-bg/60 p-6 text-center">
           <p className="text-sm font-semibold text-danger mb-1">تعذّر تحميل لوحتك</p>
           <p className="text-xs text-text-secondary leading-relaxed mb-4">
             قد يكون الاتصال متعذّراً حالياً. يمكنك المحاولة مرة أخرى.
           </p>
           <button
             onClick={retry}
-            className="min-h-[44px] px-6 bg-orange hover:bg-orange-hover text-white text-sm font-semibold rounded-xl transition-colors cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-orange"
+            className="min-h-[44px] px-6 bg-orange hover:bg-orange-hover text-white text-sm font-semibold rounded-[15px] transition-colors cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-orange"
           >
             إعادة المحاولة
           </button>

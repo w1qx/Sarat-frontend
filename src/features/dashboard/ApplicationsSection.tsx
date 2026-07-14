@@ -41,7 +41,7 @@ function ApplicationCard({ application }: { application: BankApplication }) {
   const settled = application.respondedAt !== null;
 
   return (
-    <div className="h-full bg-white rounded-2xl border border-border transition-shadow duration-200 hover:shadow-[0_1px_3px_rgba(8,47,62,0.06),0_14px_28px_-18px_rgba(8,47,62,0.28)]">
+    <div className="h-full bg-white rounded-[15px] border border-border transition-shadow duration-200 hover:shadow-[0_1px_3px_rgba(8,47,62,0.06),0_14px_28px_-18px_rgba(8,47,62,0.28)]">
       <div className="p-5">
         <div className="flex items-start justify-between gap-3 mb-4">
           <div className="min-w-0">
@@ -112,7 +112,7 @@ export default function ApplicationsSection({ applications }: { applications: Ba
       </p>
 
       {applications.length === 0 ? (
-        <div className="bg-white rounded-2xl border border-dashed border-border p-8 text-center">
+        <div className="bg-white rounded-[15px] border border-dashed border-border p-8 text-center">
           <p className="text-sm font-semibold text-navy mb-1">لا توجد طلبات بعد</p>
           <p className="text-xs text-text-secondary leading-relaxed">
             بعد اختيار عرض مناسب من نتائج التحليل، ستظهر هنا طلباتك وحالتها.

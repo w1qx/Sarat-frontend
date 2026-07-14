@@ -13,19 +13,6 @@ const TIER_COLOR: Record<FinancialIndicator["tier"], string> = {
   high: "var(--color-danger)",
 };
 
-/** Card accent strip + ambient wash per tier — the card *feels* like its state. */
-const TIER_BAR: Record<FinancialIndicator["tier"], string> = {
-  safe: "bg-gradient-to-l from-safe via-safe/50 to-safe/15",
-  caution: "bg-gradient-to-l from-caution via-caution/50 to-caution/15",
-  high: "bg-gradient-to-l from-danger via-danger/50 to-danger/15",
-};
-
-const TIER_WASH: Record<FinancialIndicator["tier"], string> = {
-  safe: "from-safe-bg/80",
-  caution: "from-caution-bg/80",
-  high: "from-danger-bg/80",
-};
-
 /** SAMA employee deduction cap — the red line the DBR meter is measured against. */
 const DBR_CAP = 0.3333;
 
@@ -62,15 +49,8 @@ export default function HealthGauge({ indicator }: { indicator: FinancialIndicat
   const fraction = score === 0 ? 1 : progress / score;
 
   return (
-    <section className="relative overflow-hidden bg-white rounded-2xl border border-border shadow-[0_1px_3px_rgba(8,47,62,0.06),0_8px_24px_-12px_rgba(8,47,62,0.12)]">
-      {/* Tier accent strip + soft ambient wash from the top edge */}
-      <div className={`absolute inset-x-0 top-0 h-1 ${TIER_BAR[indicator.tier]}`} aria-hidden="true" />
-      <div
-        className={`absolute inset-x-0 top-0 h-28 bg-gradient-to-b ${TIER_WASH[indicator.tier]} to-transparent pointer-events-none`}
-        aria-hidden="true"
-      />
-
-      <div className="relative p-6 sm:p-8 flex flex-col md:flex-row md:items-center gap-8">
+    <section className="bg-white rounded-2xl border border-border shadow-[0_1px_3px_rgba(8,47,62,0.06),0_8px_24px_-12px_rgba(8,47,62,0.12)]">
+      <div className="p-6 sm:p-8 flex flex-col md:flex-row md:items-center gap-8">
         {/* Gauge */}
         <div className="shrink-0 mx-auto md:mx-0">
           <svg

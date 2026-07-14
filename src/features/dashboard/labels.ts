@@ -50,10 +50,6 @@ export interface AppStatusStyle {
   chip: string;
   /** Tailwind class for the leading dot / icon color. */
   accent: string;
-  /** Top accent strip of the card — the status read at a glance. */
-  bar: string;
-  /** Soft wash bleeding from the card's top edge. */
-  wash: string;
 }
 
 export const APPLICATION_STATUS: Record<BankApplicationStatus, AppStatusStyle> = {
@@ -61,29 +57,21 @@ export const APPLICATION_STATUS: Record<BankApplicationStatus, AppStatusStyle> =
     label: "قيد المراجعة",
     chip: "bg-caution-bg text-caution border-caution/20",
     accent: "text-caution",
-    bar: "bg-gradient-to-l from-caution via-caution/50 to-caution/15",
-    wash: "from-caution-bg/70",
   },
   approved: {
     label: "تمت الموافقة",
     chip: "bg-safe-bg text-safe border-safe/20",
     accent: "text-safe",
-    bar: "bg-gradient-to-l from-safe via-safe/50 to-safe/15",
-    wash: "from-safe-bg/70",
   },
   rejected: {
     label: "مرفوض",
     chip: "bg-danger-bg text-danger border-danger/20",
     accent: "text-danger",
-    bar: "bg-gradient-to-l from-danger via-danger/50 to-danger/15",
-    wash: "from-danger-bg/70",
   },
   expired: {
     label: "منتهي الصلاحية",
     chip: "bg-warm-bg text-text-secondary border-border",
     accent: "text-text-secondary",
-    bar: "bg-gradient-to-l from-border via-border/60 to-border/20",
-    wash: "from-warm-bg/80",
   },
 };
 

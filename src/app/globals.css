@@ -3,8 +3,8 @@
 
 @theme inline {
   --color-navy: #082F3E;
-  --color-orange: #C96F49;
-  --color-orange-hover: #B5613F;
+  --color-orange: #B05B37;
+  --color-orange-hover: #96492A;
   --color-purple: #8B82D8;
   --color-purple-light: #EFEDF9;
   --color-warm-bg: #F7F5F2;
@@ -12,12 +12,18 @@
   --color-text-primary: #132D38;
   --color-text-secondary: #64757C;
   --color-border: #E3E7E6;
-  --color-safe: #2E7D5B;
-  --color-safe-bg: #E8F5EE;
-  --color-caution: #B8860B;
-  --color-caution-bg: #FFF8E7;
-  --color-danger: #C0392B;
-  --color-danger-bg: #FDEEEC;
+
+  /* Risk/status ramp: brand triad — teal (navy family) → copper → plum.
+     No green/yellow/red. Every hex validated on white: AA text contrast,
+     chroma floor, and adjacent CVD separation. Tritan separation between
+     copper and plum sits at ΔE 11.5, so status must never be color alone —
+     StatusBadge and the application chips always ship an icon + label. */
+  --color-safe: #0F6E9B;
+  --color-safe-bg: #E7F1F7;
+  --color-caution: #8F4A2A;
+  --color-caution-bg: #F7ECE5;
+  --color-danger: #7B3358;
+  --color-danger-bg: #F5E9EF;
   --font-sans: 'IBM Plex Sans Arabic', sans-serif;
   --color-cream: #F5EFEB;
 }

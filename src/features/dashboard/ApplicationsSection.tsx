@@ -41,12 +41,8 @@ function ApplicationCard({ application }: { application: BankApplication }) {
   const settled = application.respondedAt !== null;
 
   return (
-    <div className="relative h-full overflow-hidden bg-white rounded-2xl border border-border transition-shadow duration-200 hover:shadow-[0_1px_3px_rgba(8,47,62,0.06),0_14px_28px_-18px_rgba(8,47,62,0.28)]">
-      {/* Status strip + soft wash — the card wears its state */}
-      <div className={`absolute inset-x-0 top-0 h-[3px] ${style.bar}`} aria-hidden="true" />
-      <div className={`absolute inset-x-0 top-0 h-16 bg-gradient-to-b ${style.wash} to-transparent pointer-events-none`} aria-hidden="true" />
-
-      <div className="relative p-5">
+    <div className="h-full bg-white rounded-2xl border border-border transition-shadow duration-200 hover:shadow-[0_1px_3px_rgba(8,47,62,0.06),0_14px_28px_-18px_rgba(8,47,62,0.28)]">
+      <div className="p-5">
         <div className="flex items-start justify-between gap-3 mb-4">
           <div className="min-w-0">
             <h3 className="font-bold text-navy text-base truncate">{application.bankName}</h3>

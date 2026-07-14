@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import AppNav from "@/components/AppNav";
 import DashboardScreen from "@/features/dashboard/DashboardScreen";
 
 export const metadata: Metadata = {
@@ -8,8 +9,11 @@ export const metadata: Metadata = {
 
 export default function DashboardPage() {
   return (
-    <main className="flex-1 flex flex-col bg-warm-bg">
-      <DashboardScreen />
-    </main>
+    <>
+      <AppNav />
+      <main className="flex-1 flex flex-col bg-warm-bg">
+        <DashboardScreen />
+      </main>
+    </>
   );
 }

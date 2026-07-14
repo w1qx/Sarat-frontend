@@ -4,6 +4,7 @@ import React, { useState, useRef, useEffect, useCallback } from "react";
 import { useAppStore } from "@/store/useAppStore";
 import { questions } from "@/data/questions";
 import { toast } from "@/lib/toast";
+import { Logo } from "@/components/ui/logo";
 import { 
   motion, 
   useMotionValue, 
@@ -85,7 +86,9 @@ export default function ConversationPage() {
   const progress = (currentQuestion / totalQuestions) * 100;
 
   const scrollToBottom = useCallback(() => {
-    messagesEndRef.current?.scrollIntoView({ behavior: "smooth" });
+    // block:"nearest" keeps the scroll inside the message list — the default
+    // ("start") also scrolls every ancestor, which drags the whole page.
+    messagesEndRef.current?.scrollIntoView({ behavior: "smooth", block: "nearest" });
   }, []);
 
   useEffect(() => {
@@ -325,12 +328,8 @@ export default function ConversationPage() {
     return (
       <div className="flex-1 flex items-center justify-center px-4 sm:px-6 overflow-hidden">
         <div className="w-full max-w-lg text-center animate-fade-in-up">
-          <div className="w-16 h-16 rounded-2xl bg-navy/5 flex items-center justify-center mx-auto mb-6">
-            <svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="#082F3E" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round">
-              <path d="M12 2L2 7l10 5 10-5-10-5z" />
-              <path d="M2 17l10 5 10-5" />
-              <path d="M2 12l10 5 10-5" />
-            </svg>
+          <div className="w-16 h-16 rounded-full bg-navy flex items-center justify-center mx-auto mb-6 shadow-sm">
+            <Logo className="w-11 h-11 text-white" />
           </div>
           <h1 className="text-2xl sm:text-3xl font-bold text-navy mb-4">
             أهلًا، أنا سراة
@@ -343,7 +342,7 @@ export default function ConversationPage() {
           </p>
           <button
             onClick={handleStart}
-            className="bg-orange hover:bg-orange-hover text-white font-semibold px-8 py-3.5 rounded-2xl text-lg transition-colors min-h-[48px]"
+            className="bg-orange hover:bg-orange-hover text-white font-semibold px-8 py-3.5 rounded-full text-lg transition-colors min-h-[48px]"
           >
             ابدأ التحليل
           </button>
@@ -358,7 +357,9 @@ export default function ConversationPage() {
     <div 
       ref={containerRef}
       onMouseMove={handleMouseMove}
-      className="flex-1 flex items-start justify-center p-4 sm:p-6 w-full relative overflow-hidden bg-[#faf8f5] min-h-screen animate-fade-in"
+      // -mt cancels the navbar padding on <main> so the grid/background paints
+      // behind the notch and fills the corners beside it; pt puts the content back.
+      className="flex-1 min-h-0 flex items-center justify-center w-full relative overflow-hidden bg-[#faf8f5] animate-fade-in -mt-14 sm:-mt-16 pb-4 sm:pb-6 pt-[4.5rem] sm:pt-[5.5rem]"
     >
       {/* Background Grid Pattern (faint static grid) */}
       <div className="absolute -inset-y-96 inset-x-0 z-0 opacity-[0.25] pointer-events-none">
@@ -380,9 +381,9 @@ export default function ConversationPage() {
       </div>
 
       {reviewMode ? (
-        <div className="w-full max-w-[820px] relative bg-white border border-border rounded-[32px] p-6 sm:p-8 shadow-[0_25px_60px_rgba(8,47,62,0.15)] z-10 animate-fade-in-up mt-[900px] md:mt-[1200px] mx-auto" dir="rtl">
+        <div className="w-[92%] max-w-[1100px] relative bg-white border border-border rounded-[32px] p-6 sm:p-8 shadow-[0_25px_60px_rgba(8,47,62,0.15)] z-10 animate-fade-in-up mx-auto max-h-full overflow-y-auto" dir="rtl">
           <div className="flex items-center gap-3 mb-6">
-            <div className="w-10 h-10 rounded-xl bg-purple-light flex items-center justify-center">
+            <div className="w-10 h-10 rounded-full bg-purple-light flex items-center justify-center">
               <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#8B82D8" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
                 <polyline points="20 6 9 17 4 12" />
               </svg>
@@ -397,7 +398,7 @@ export default function ConversationPage() {
             {summaryFields.map((field) => (
               <div
                 key={field.key}
-                className="flex items-center justify-between py-3 px-4 rounded-xl bg-warm-bg"
+                className="flex items-center justify-between py-3 px-4 rounded-[10px] bg-warm-bg"
               >
                 <span className="text-sm text-text-secondary">{field.label}</span>
                 <div className="flex items-center gap-2">
@@ -418,7 +419,7 @@ export default function ConversationPage() {
           <div className="flex flex-col sm:flex-row gap-3 mt-8">
             <button
               onClick={handleAnalyze}
-              className="bg-orange hover:bg-orange-hover text-white font-semibold px-6 py-3.5 rounded-2xl text-base transition-colors flex-1 min-h-[48px]"
+              className="bg-orange hover:bg-orange-hover text-white font-semibold px-6 py-3.5 rounded-full text-base transition-colors flex-1 min-h-[48px]"
             >
               تحليل قراري
             </button>
@@ -430,14 +431,14 @@ export default function ConversationPage() {
                   { type: "bot", text: questions[0].text, questionIndex: 0 },
                 ]);
               }}
-              className="border border-border text-navy font-medium px-6 py-3.5 rounded-2xl text-base transition-colors hover:bg-warm-bg min-h-[48px]"
+              className="border border-border text-navy font-medium px-6 py-3.5 rounded-full text-base transition-colors hover:bg-warm-bg min-h-[48px]"
             >
               تعديل الإجابات
             </button>
           </div>
         </div>
       ) : (
-        <div className="flex flex-col md:flex-row items-stretch w-full max-w-[1100px] h-[680px] max-h-[85vh] relative bg-slate-50/95 border border-border rounded-[32px] p-4 md:p-5 gap-4 md:gap-5 shadow-[0_25px_60px_rgba(8,47,62,0.15)] z-10 mt-[900px] md:mt-[1200px]" dir="rtl">
+        <div className="flex flex-col md:flex-row items-stretch w-[92%] max-w-[1100px] h-[680px] mt-8 md:mt-12 max-h-[calc(100%-2rem)] md:max-h-[calc(100%-3rem)] relative bg-slate-50/95 border border-border rounded-[32px] p-4 md:p-5 gap-4 md:gap-5 shadow-[0_25px_60px_rgba(8,47,62,0.15)] z-10" dir="rtl">
         
         {/* SAMA Sidebar - Right Column */}
         <aside className="w-full md:w-[280px] flex flex-col text-right justify-between shrink-0">
@@ -451,16 +452,25 @@ export default function ConversationPage() {
               </div>
             </div>
 
-            {/* Connection status */}
-            <div className="bg-white/80 border border-border/80 rounded-xl p-3.5 mb-4 shadow-sm">
-              <div className="flex items-center justify-between mb-2">
-                <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-600">
+            {/* Connection status — title sits at the start (right in RTL), badge at the end */}
+            <div className="bg-white border border-border/70 rounded-[10px] p-4 mb-4 shadow-[0_6px_20px_-8px_rgba(8,47,62,0.18)]">
+              <div className="flex items-center justify-between gap-2 mb-2.5">
+                <div className="flex items-center gap-2 min-w-0">
+                  <span className="w-7 h-7 rounded-full bg-navy/5 text-navy flex items-center justify-center shrink-0" aria-hidden="true">
+                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
+                      <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z" />
+                      <polyline points="9 12 11 14 15 10" />
+                    </svg>
+                  </span>
+                  <span className="text-xs font-bold text-navy truncate">حالة الربط</span>
+                </div>
+                <span className="inline-flex items-center gap-1.5 shrink-0 whitespace-nowrap text-[10px] font-bold px-2.5 py-1 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-600/15">
+                  <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />
                   مكتب الربط نشط
                 </span>
-                <span className="text-xs font-semibold text-navy">حالة الربط</span>
               </div>
-              
-              <p className="text-[11px] text-text-secondary leading-relaxed">
+
+              <p className="text-[11px] text-text-secondary leading-relaxed pt-2.5 border-t border-border/60">
                 تم استيراد معلوماتك المالية رسمياً وقراءتها بنجاح عبر الربط المباشر الموحد (ساما).
               </p>
             </div>
@@ -476,18 +486,18 @@ export default function ConversationPage() {
                   { label: "قطاع العمل", value: "حكومي" },
                   { label: "مدة الخدمة", value: "سنتان" },
                 ].map((item, idx) => (
-                  <div key={idx} className="flex items-center justify-between p-2 rounded-lg text-xs bg-white/50 border border-border/40 text-navy">
-                    <span className="font-semibold" style={{ fontVariantNumeric: "tabular-nums" }}>
+                  <div key={idx} className="flex items-center justify-between gap-2 p-2.5 px-4 rounded-[10px] text-xs bg-white/50 border border-border/40 text-navy">
+                    <span className="text-text-secondary truncate">{item.label}</span>
+                    <span className="font-semibold shrink-0" style={{ fontVariantNumeric: "tabular-nums" }}>
                       {item.value}
                     </span>
-                    <span className="text-text-secondary">{item.label}</span>
                   </div>
                 ))}
               </div>
             </div>
           </div>
 
-          <div className="mt-4 bg-emerald-500/10 border border-emerald-500/10 rounded-lg p-2.5 flex items-center gap-2 justify-end">
+          <div className="mt-4 bg-emerald-500/10 border border-emerald-500/10 rounded-[10px] p-2.5 px-3.5 flex items-center gap-2 justify-end">
             <span className="text-[10.5px] text-emerald-800 font-bold">تم اختصار 3 أسئلة مالية</span>
             <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />
           </div>
@@ -498,12 +508,8 @@ export default function ConversationPage() {
           {/* Header */}
           <header className="flex items-center justify-between gap-4 border-b border-border/60 px-5 py-4 bg-white shrink-0">
           <div className="flex items-center gap-3">
-            <div className="w-9 h-9 rounded-xl bg-navy/5 flex items-center justify-center">
-              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#082F3E" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
-                <path d="M12 2L2 7l10 5 10-5-10-5z" />
-                <path d="M2 17l10 5 10-5" />
-                <path d="M2 12l10 5 10-5" />
-              </svg>
+            <div className="w-9 h-9 rounded-full bg-navy flex items-center justify-center shrink-0">
+              <Logo className="w-6 h-6 text-white" />
             </div>
             <div className="space-y-0.5 text-right">
               <div className="flex items-center gap-2 font-bold text-sm text-navy">
@@ -539,7 +545,7 @@ export default function ConversationPage() {
             >
               {msg.type === "bot" ? (
                 <div className="flex items-start gap-3 max-w-[85%]">
-                  <div className="bg-white border border-border rounded-2xl rounded-tr-md px-5 py-4 shadow-sm text-right">
+                  <div className="bg-white border border-border rounded-3xl px-5 py-4 shadow-sm text-right">
                     <p className="text-navy leading-relaxed text-sm">{msg.text}</p>
                     {msg.questionIndex !== undefined && (
                       <>
@@ -549,23 +555,19 @@ export default function ConversationPage() {
                           </p>
                         )}
                         {activeQuestions[msg.questionIndex]?.examples && (
-                          <p className="text-xs text-text-secondary mt-2 bg-warm-bg/50 px-3 py-2 rounded-xl border border-border/40 font-medium">
+                          <p className="text-xs text-text-secondary mt-2 bg-warm-bg/50 px-3 py-2 rounded-[10px] border border-border/40 font-medium">
                             {activeQuestions[msg.questionIndex].examples}
                           </p>
                         )}
                       </>
                     )}
                   </div>
-                  <div className="w-8 h-8 rounded-lg bg-navy/5 flex-shrink-0 flex items-center justify-center mt-1">
-                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#082F3E" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                      <path d="M12 2L2 7l10 5 10-5-10-5z" />
-                      <path d="M2 17l10 5 10-5" />
-                      <path d="M2 12l10 5 10-5" />
-                    </svg>
+                  <div className="w-8 h-8 rounded-full bg-navy flex-shrink-0 flex items-center justify-center mt-1">
+                    <Logo className="w-5 h-5 text-white" />
                   </div>
                 </div>
               ) : (
-                <div className="bg-navy text-white rounded-2xl rounded-tl-md px-5 py-3 max-w-[75%] text-sm shadow-sm text-right">
+                <div className="bg-navy text-white rounded-3xl px-5 py-3 max-w-[75%] text-sm shadow-sm text-right">
                   <p>{msg.text}</p>
                 </div>
               )}
@@ -592,7 +594,7 @@ export default function ConversationPage() {
                   لماذا نحتاج هذه المعلومة؟
                 </button>
                 {whyOpen && (
-                  <p className="text-xs text-text-secondary mt-1.5 bg-purple-light/60 border border-purple/10 rounded-xl px-4 py-2.5 leading-relaxed">
+                  <p className="text-xs text-text-secondary mt-1.5 bg-purple-light/60 border border-purple/10 rounded-[10px] px-4 py-2.5 leading-relaxed">
                     {currentQ.whyNeeded}
                   </p>
                 )}
@@ -617,7 +619,7 @@ export default function ConversationPage() {
                               key={opt.value}
                               disabled={isOptDisabled}
                               onClick={() => handleSubAnswer(sq.id, opt.value)}
-                              className={`px-4 py-2.5 rounded-xl text-xs font-semibold transition-all duration-150 min-h-[40px] ${
+                              className={`px-4 py-2.5 rounded-full text-xs font-semibold transition-all duration-150 min-h-[40px] ${
                                 isOptDisabled
                                   ? "bg-neutral-100 border border-neutral-200 text-neutral-400 opacity-50 cursor-not-allowed pointer-events-none"
                                   : isSelected
@@ -642,7 +644,7 @@ export default function ConversationPage() {
                               : ""
                           }
                           onChange={(e) => handleSubAnswer("serviceYears", e.target.value)}
-                          className="mt-3 w-full max-w-[280px] bg-warm-bg border border-border/80 rounded-xl px-4 py-2.5 text-xs font-semibold text-navy placeholder:text-text-secondary/50 focus:outline-none focus:bg-white focus:border-navy/30 text-right transition-all"
+                          className="mt-3 w-full max-w-[280px] bg-warm-bg border border-border/80 rounded-full px-4 py-2.5 text-xs font-semibold text-navy placeholder:text-text-secondary/50 focus:outline-none focus:bg-white focus:border-navy/30 text-right transition-all"
                         />
                       )}
                     </div>
@@ -651,7 +653,7 @@ export default function ConversationPage() {
                 <button
                   onClick={() => handleSend()}
                   disabled={currentQ.subQuestions.some((sq) => !subAnswers[sq.id])}
-                  className="w-full sm:w-auto bg-orange hover:bg-orange-hover disabled:opacity-40 disabled:cursor-not-allowed text-white font-semibold px-6 py-3 rounded-xl text-sm transition-colors min-h-[44px] cursor-pointer"
+                  className="w-full sm:w-auto bg-orange hover:bg-orange-hover disabled:opacity-40 disabled:cursor-not-allowed text-white font-semibold px-6 py-3 rounded-full text-sm transition-colors min-h-[44px] cursor-pointer"
                 >
                   إرسال
                 </button>
@@ -665,7 +667,7 @@ export default function ConversationPage() {
                       <button
                         key={opt.label}
                         onClick={() => handleOptionClick(opt.value, opt.label)}
-                        className="flex-shrink-0 px-4 py-2 rounded-xl text-xs font-semibold bg-warm-bg border border-border/80 text-navy hover:border-navy/40 transition-colors min-h-[38px] whitespace-nowrap cursor-pointer"
+                        className="flex-shrink-0 px-4 py-2 rounded-full text-xs font-semibold bg-warm-bg border border-border/80 text-navy hover:border-navy/40 transition-colors min-h-[38px] whitespace-nowrap cursor-pointer"
                       >
                         {opt.label}
                       </button>
@@ -678,12 +680,14 @@ export default function ConversationPage() {
                   <button
                     onClick={() => handleSend()}
                     disabled={!inputValue.trim()}
-                    className="bg-orange hover:bg-orange-hover disabled:opacity-40 disabled:cursor-not-allowed text-white p-3.5 rounded-xl transition-colors min-h-[52px] min-w-[52px] flex items-center justify-center cursor-pointer active:scale-95 shrink-0 shadow-sm"
+                    className="bg-orange hover:bg-orange-hover disabled:opacity-40 disabled:cursor-not-allowed text-white p-3.5 rounded-full transition-colors min-h-[52px] min-w-[52px] flex items-center justify-center cursor-pointer active:scale-95 shrink-0 shadow-sm"
                   >
-                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" className="rotate-180">
+                    {/* Mirrored, not rotated: in RTL the plane flies toward the start edge. */}
+                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" className="-scale-x-100" aria-hidden="true">
                       <line x1="22" y1="2" x2="11" y2="13" />
                       <polygon points="22 2 15 22 11 13 2 9 22 2" />
                     </svg>
+                    <span className="sr-only">إرسال</span>
                   </button>
                   <div className="relative flex-1">
                     <input
@@ -699,12 +703,12 @@ export default function ConversationPage() {
                       }}
                       onKeyDown={(e) => e.key === "Enter" && handleSend()}
                       placeholder="اكتب إجابتك هنا..."
-                      className="w-full bg-warm-bg border border-border/80 rounded-xl ps-12 pe-5 py-4 text-base text-navy font-semibold placeholder:text-text-secondary/50 focus:outline-none focus:bg-white focus:border-navy/30 focus:ring-2 focus:ring-navy/5 min-h-[52px] text-right transition-all"
+                      className="w-full bg-warm-bg border border-border/80 rounded-full ps-16 pe-6 py-4 text-base text-navy font-semibold placeholder:text-text-secondary/50 focus:outline-none focus:bg-white focus:border-navy/30 focus:ring-2 focus:ring-navy/5 min-h-[52px] text-right transition-all"
                     />
                     <button
                       type="button"
                       onClick={toggleListening}
-                      className={`absolute start-3 top-1/2 -translate-y-1/2 p-2 rounded-lg transition-all duration-200 cursor-pointer ${
+                      className={`absolute start-3 top-1/2 -translate-y-1/2 p-2 rounded-full transition-all duration-200 cursor-pointer ${
                         isListening
                           ? "bg-red-500 text-white animate-pulse"
                           : "text-text-secondary hover:text-navy hover:bg-warm-bg/80"

@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { requestOtp, verifyOtp } from "@/lib/api/auth";
+import { requestOtp, verifyOtp, mockNafathLogin } from "@/lib/api/auth";
 import { ApiError } from "@/lib/api/client";
 import { ArrowRight, KeyRound, X, Smartphone, CheckCircle } from 'lucide-react';
 import { Logo } from './logo';
@@ -158,11 +158,16 @@ export const LoginPage = ({
       toast.success("تم إرسال طلب نفاذ", "الرجاء فتح تطبيق نفاذ لتأكيد الهوية");
       
       // Simulate user confirming in the Nafath app
-      setTimeout(() => {
+      setTimeout(async () => {
         if (showNafathModal) {
-          toast.success("تم التحقق بنجاح", "تم تأكيد الهوية الوطنية عبر تطبيق نفاذ");
-          setShowNafathModal(false);
-          onLoginSuccess?.();
+          try {
+            await mockNafathLogin(nationalId);
+            toast.success("تم التحقق بنجاح", "تم تأكيد الهوية الوطنية عبر تطبيق نفاذ");
+            setShowNafathModal(false);
+            onLoginSuccess?.();
+          } catch (err) {
+            toast.error("فشل التحقق عبر نفاذ", err instanceof Error ? err.message : "حدث خطأ غير متوقع");
+          }
         }
       }, 4000);
     }, 1500);

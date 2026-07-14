@@ -46,3 +46,17 @@ export async function logout(): Promise<void> {
     setAccessToken(null);
   }
 }
+
+export async function mockNafathLogin(
+  nationalId: string,
+  signal?: AbortSignal,
+): Promise<{ session: AuthSession; profile: UserProfile }> {
+  const data = await request<{ session: AuthSession; profile: UserProfile }>("/auth/nafath/mock-login", {
+    method: "POST",
+    body: { nationalId },
+    signal,
+  });
+
+  setAccessToken(data.session.accessToken);
+  return data;
+}

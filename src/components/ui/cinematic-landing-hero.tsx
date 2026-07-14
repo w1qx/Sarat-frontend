@@ -66,14 +66,126 @@ const INJECTED_STYLES = `
 
   /* Deep Physical Card with Dynamic Mouse Lighting */
   .premium-depth-card {
-      background: linear-gradient(145deg, #1A1C23 0%, #0A0A0B 100%);
+      background: transparent;
       box-shadow: 
-          0 40px 100px -20px rgba(0, 0, 0, 0.9),
-          0 20px 40px -20px rgba(0, 0, 0, 0.8),
-          inset 0 1px 2px rgba(255, 255, 255, 0.2),
-          inset 0 -2px 4px rgba(0, 0, 0, 0.8);
-      border: 1px solid rgba(255, 255, 255, 0.04);
+          0 40px 100px -20px rgba(0, 0, 0, 0.4),
+          0 20px 40px -20px rgba(0, 0, 0, 0.3),
+          inset 0 1px 2px rgba(255, 255, 255, 0.15),
+          inset 0 -2px 4px rgba(0, 0, 0, 0.4);
+      border: 1px solid rgba(255, 255, 255, 0.08);
       position: relative;
+  }
+
+  /* Aurora Background animation */
+  @keyframes aurora-anim {
+      from {
+          background-position: 50% 50%, 50% 50%;
+      }
+      to {
+          background-position: 350% 50%, 350% 50%;
+      }
+  }
+
+  .aurora-bg-container {
+      position: absolute;
+      inset: 0;
+      overflow: hidden;
+      z-index: 0;
+      background: #f6e7dc;
+  }
+
+  .aurora-bg-element {
+      pointer-events: none;
+      position: absolute;
+      inset: -100px;
+      opacity: 0.85;
+      filter: blur(35px);
+      will-change: transform;
+      
+      background-image: repeating-linear-gradient(
+          120deg,
+          #f6e7dc 0%,
+          #f6e7dc 18%,
+          #c36b4e 25%,
+          #c36b4e 35%,
+          #f6e7dc 42%,
+          #f6e7dc 60%
+      );
+      background-size: 300% 200%;
+      background-position: 50% 50%;
+      animation: aurora-move-1 25s linear infinite;
+  }
+
+  .aurora-bg-element::after {
+      content: "";
+      position: absolute;
+      inset: 0;
+      opacity: 0.8;
+      background-image: repeating-linear-gradient(
+          80deg,
+          #f6e7dc 0%,
+          #f6e7dc 15%,
+          #c36b4e 22%,
+          #c36b4e 32%,
+          #f6e7dc 40%,
+          #f6e7dc 55%
+      );
+      background-size: 200% 150%;
+      background-position: 50% 50%;
+      animation: aurora-move-2 30s linear infinite;
+  }
+
+  @keyframes aurora-move-1 {
+      0% {
+          background-position: 0% 50%;
+      }
+      50% {
+          background-position: 100% 100%;
+      }
+      100% {
+          background-position: 0% 50%;
+      }
+  }
+
+  @keyframes aurora-move-2 {
+      0% {
+          background-position: 100% 100%;
+      }
+      50% {
+          background-position: 0% 0%;
+      }
+      100% {
+          background-position: 100% 100%;
+      }
+  }
+
+  /* Continuous Floating animations for each of the 6 badges */
+  @keyframes continuous-float-y {
+      0%, 100% {
+          transform: translateY(0px);
+      }
+      50% {
+          transform: translateY(-8px);
+      }
+  }
+
+  .animate-continuous-float-1 {
+      animation: continuous-float-y 5s ease-in-out infinite;
+  }
+  .animate-continuous-float-2 {
+      animation: continuous-float-y 5.4s ease-in-out infinite 0.4s;
+  }
+  .animate-continuous-float-3 {
+      animation: continuous-float-y 4.8s ease-in-out infinite 0.8s;
+  }
+  .animate-continuous-float-4 {
+      animation: continuous-float-y 5.2s ease-in-out infinite 0.2s;
+  }
+  .animate-continuous-float-5 {
+      animation: continuous-float-y 4.6s ease-in-out infinite 0.6s;
+  }
+  .animate-continuous-float-6 {
+      animation: continuous-float-y 5.6s ease-in-out infinite 1.0s;
   }
 
   .card-sheen {
@@ -335,7 +447,7 @@ export function CinematicHero({
       <div className="bg-grid-theme absolute inset-0 z-0 pointer-events-none opacity-50" aria-hidden="true" />
 
       {/* BACKGROUND LAYER: Hero Texts */}
-      <div className="hero-text-wrapper absolute z-10 flex flex-col items-center justify-center text-center w-screen px-4 will-change-transform transform-style-3d">
+      <div className="hero-text-wrapper absolute inset-0 z-10 flex flex-col items-center justify-center text-center w-full px-4 will-change-transform transform-style-3d">
         <h1 className="text-track gsap-reveal text-3d-matte text-5xl md:text-7xl lg:text-[5rem] font-bold tracking-tight mb-2" dir="rtl" style={{ fontFamily: "var(--font-family-body)" }}>
           {tagline1}
         </h1>
@@ -345,7 +457,7 @@ export function CinematicHero({
       </div>
 
       {/* BACKGROUND LAYER 2: Tactile CTA Buttons */}
-      <div className="cta-wrapper absolute z-10 flex flex-col items-center justify-center text-center w-screen px-4 gsap-reveal pointer-events-auto will-change-transform" dir="rtl">
+      <div className="cta-wrapper absolute inset-0 z-10 flex flex-col items-center justify-center text-center w-full px-4 gsap-reveal pointer-events-auto will-change-transform" dir="rtl">
         <h2 className="text-4xl md:text-6xl lg:text-7xl font-bold mb-6 tracking-tight text-silver-matte" style={{ fontFamily: "var(--font-family-display)" }}>
           {ctaHeading}
         </h2>
@@ -368,6 +480,13 @@ export function CinematicHero({
           className="main-card premium-depth-card relative overflow-hidden gsap-reveal flex items-center justify-center pointer-events-auto w-[92vw] md:w-[85vw] h-[92vh] md:h-[85vh] rounded-[32px] md:rounded-[40px]"
         >
           <div className="card-sheen" aria-hidden="true" />
+
+          {/* Aurora Background inside the card */}
+          <div className="aurora-bg-container absolute inset-0 z-0">
+            <div className="aurora-bg-element" />
+            {/* Subtle dark overlay for readability of white text */}
+            <div className="absolute inset-0 bg-slate-950/10 z-[1]" />
+          </div>
 
           {/* Layout Container */}
           <div className="relative w-full h-full max-w-[96vw] mx-auto px-4 lg:px-6 xl:px-12 flex flex-col justify-evenly items-center z-10 py-6 lg:py-0">
@@ -553,70 +672,82 @@ export function CinematicHero({
                 {/* RIGHT PILLAR */}
 
                 {/* 1. Top Right — تحليل ذكي */}
-                <div className="floating-badge absolute flex top-[6%] right-[-90px] lg:right-[-130px] xl:right-[-170px] border border-white/20 bg-black/50 backdrop-blur-xl rounded-[1.5rem] p-3.5 xl:p-4 items-center gap-3.5 z-30 shadow-[0_30px_60px_rgba(0,0,0,0.5)] min-w-[170px] xl:min-w-[190px]" dir="rtl">
-                  <div className="w-12 h-12 xl:w-14 xl:h-14 rounded-full bg-white flex flex-shrink-0 items-center justify-center text-black shadow-lg">
-                    <svg className="w-6 h-6 xl:w-7 xl:h-7" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.5} d="M13 10V3L4 14h7v7l9-11h-7z" /></svg>
-                  </div>
-                  <div>
-                    <p className="text-white text-sm xl:text-base font-bold tracking-wide">تحليل ذكي</p>
-                    <p className="text-white/70 text-xs mt-0.5">لبياناتك المالية</p>
+                <div className="floating-badge absolute flex top-[6%] right-[-40px] lg:right-[-70px] xl:right-[-90px] border border-white/20 bg-black/50 backdrop-blur-xl rounded-[1.5rem] p-3.5 xl:p-4 items-center gap-3.5 z-30 shadow-[0_30px_60px_rgba(0,0,0,0.5)] min-w-[170px] xl:min-w-[190px]" dir="rtl">
+                  <div className="animate-continuous-float-1 flex items-center gap-3.5 w-full h-full">
+                    <div className="w-12 h-12 xl:w-14 xl:h-14 rounded-full bg-white flex flex-shrink-0 items-center justify-center text-black shadow-lg">
+                      <svg className="w-6 h-6 xl:w-7 xl:h-7" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.5} d="M13 10V3L4 14h7v7l9-11h-7z" /></svg>
+                    </div>
+                    <div>
+                      <p className="text-white text-sm xl:text-base font-bold tracking-wide">تحليل ذكي</p>
+                      <p className="text-white/70 text-xs mt-0.5">لبياناتك المالية</p>
+                    </div>
                   </div>
                 </div>
 
                 {/* 2. Mid Right — سيناريوهات تفاعلية */}
-                <div className="floating-badge absolute flex top-1/2 -translate-y-1/2 right-[-110px] lg:right-[-150px] xl:right-[-190px] border border-white/20 bg-black/50 backdrop-blur-xl rounded-[1.5rem] p-3.5 xl:p-4 items-center gap-3.5 z-30 shadow-[0_40px_80px_rgba(0,0,0,0.6)] min-w-[170px] xl:min-w-[190px]" dir="rtl">
-                  <div className="w-12 h-12 xl:w-14 xl:h-14 rounded-full bg-white flex flex-shrink-0 items-center justify-center text-black shadow-lg">
-                    <svg className="w-6 h-6 xl:w-7 xl:h-7" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.5} d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 01-2-2V7a2 2 0 012-2h14a2 2 0 012 2v2a2 2 0 01-2 2h-2a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 012 2v2a2 2 0 01-2 2H5a2 2 0 01-2-2v-2a2 2 0 012-2h2a2 2 0 002-2z" /></svg>
-                  </div>
-                  <div>
-                    <p className="text-white text-sm xl:text-base font-bold tracking-wide">سيناريوهات تفاعلية</p>
-                    <p className="text-white/70 text-xs mt-0.5">الأفضل والأسوأ</p>
+                <div className="floating-badge absolute flex top-1/2 -translate-y-1/2 right-[-60px] lg:right-[-90px] xl:right-[-110px] border border-white/20 bg-black/50 backdrop-blur-xl rounded-[1.5rem] p-3.5 xl:p-4 items-center gap-3.5 z-30 shadow-[0_40px_80px_rgba(0,0,0,0.6)] min-w-[170px] xl:min-w-[190px]" dir="rtl">
+                  <div className="animate-continuous-float-2 flex items-center gap-3.5 w-full h-full">
+                    <div className="w-12 h-12 xl:w-14 xl:h-14 rounded-full bg-white flex flex-shrink-0 items-center justify-center text-black shadow-lg">
+                      <svg className="w-6 h-6 xl:w-7 xl:h-7" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.5} d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 01-2-2V7a2 2 0 012-2h14a2 2 0 012 2v2a2 2 0 01-2 2h-2a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 012 2v2a2 2 0 01-2 2H5a2 2 0 01-2-2v-2a2 2 0 012-2h2a2 2 0 002-2z" /></svg>
+                    </div>
+                    <div>
+                      <p className="text-white text-sm xl:text-base font-bold tracking-wide">سيناريوهات تفاعلية</p>
+                      <p className="text-white/70 text-xs mt-0.5">الأفضل والأسوأ</p>
+                    </div>
                   </div>
                 </div>
 
                 {/* 3. Bottom Right — معدلات التضخم */}
-                <div className="floating-badge absolute flex bottom-[6%] right-[-90px] lg:right-[-130px] xl:right-[-170px] border border-white/20 bg-black/50 backdrop-blur-xl rounded-[1.5rem] p-3.5 xl:p-4 items-center gap-3.5 z-30 shadow-[0_30px_60px_rgba(0,0,0,0.5)] min-w-[170px] xl:min-w-[190px]" dir="rtl">
-                  <div className="w-12 h-12 xl:w-14 xl:h-14 rounded-full bg-white flex flex-shrink-0 items-center justify-center text-black shadow-lg">
-                    <svg className="w-6 h-6 xl:w-7 xl:h-7" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.5} d="M19 21V5a2 2 0 00-2-2H7a2 2 0 00-2 2v16m14 0h2m-2 0h-5m-9 0H3m2 0h5M9 7h1m-1 4h1m4-4h1m-1 4h1m-5 10v-5a1 1 0 011-1h2a1 1 0 011 1v5m-4 0h4" /></svg>
-                  </div>
-                  <div>
-                    <p className="text-white text-sm xl:text-base font-bold tracking-wide">معدلات التضخم</p>
-                    <p className="text-white/70 text-xs mt-0.5">تحديث آني ودقيق</p>
+                <div className="floating-badge absolute flex bottom-[6%] right-[-40px] lg:right-[-70px] xl:right-[-90px] border border-white/20 bg-black/50 backdrop-blur-xl rounded-[1.5rem] p-3.5 xl:p-4 items-center gap-3.5 z-30 shadow-[0_30px_60px_rgba(0,0,0,0.5)] min-w-[170px] xl:min-w-[190px]" dir="rtl">
+                  <div className="animate-continuous-float-3 flex items-center gap-3.5 w-full h-full">
+                    <div className="w-12 h-12 xl:w-14 xl:h-14 rounded-full bg-white flex flex-shrink-0 items-center justify-center text-black shadow-lg">
+                      <svg className="w-6 h-6 xl:w-7 xl:h-7" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.5} d="M19 21V5a2 2 0 00-2-2H7a2 2 0 00-2 2v16m14 0h2m-2 0h-5m-9 0H3m2 0h5M9 7h1m-1 4h1m4-4h1m-1 4h1m-5 10v-5a1 1 0 011-1h2a1 1 0 011 1v5m-4 0h4" /></svg>
+                    </div>
+                    <div>
+                      <p className="text-white text-sm xl:text-base font-bold tracking-wide">معدلات التضخم</p>
+                      <p className="text-white/70 text-xs mt-0.5">تحديث آني ودقيق</p>
+                    </div>
                   </div>
                 </div>
 
                 {/* LEFT PILLAR */}
 
                 {/* 4. Top Left — تكامل نفاذ */}
-                <div className="floating-badge absolute flex top-[6%] left-[-90px] lg:left-[-130px] xl:left-[-170px] border border-white/20 bg-black/50 backdrop-blur-xl rounded-[1.5rem] p-3.5 xl:p-4 items-center gap-3.5 z-30 flex-row-reverse shadow-[0_30px_60px_rgba(0,0,0,0.5)] min-w-[170px] xl:min-w-[190px]" dir="rtl">
-                  <div className="w-12 h-12 xl:w-14 xl:h-14 rounded-full bg-white flex flex-shrink-0 items-center justify-center text-black shadow-lg">
-                    <svg className="w-6 h-6 xl:w-7 xl:h-7" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.5} d="M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.955 11.955 0 01-8.618 3.04A12.02 12.02 0 003 9c0 5.591 3.824 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622 0-1.042-.133-2.052-.382-3.016z" /></svg>
-                  </div>
-                  <div className="text-left w-full">
-                    <p className="text-white text-sm xl:text-base font-bold tracking-wide">تكامل نفاذ</p>
-                    <p className="text-white/70 text-xs mt-0.5">تحقق آمن ومباشر</p>
+                <div className="floating-badge absolute flex top-[6%] left-[-40px] lg:left-[-70px] xl:left-[-90px] border border-white/20 bg-black/50 backdrop-blur-xl rounded-[1.5rem] p-3.5 xl:p-4 items-center gap-3.5 z-30 flex-row-reverse shadow-[0_30px_60px_rgba(0,0,0,0.5)] min-w-[170px] xl:min-w-[190px]" dir="rtl">
+                  <div className="animate-continuous-float-4 flex items-center gap-3.5 w-full h-full flex-row-reverse">
+                    <div className="w-12 h-12 xl:w-14 xl:h-14 rounded-full bg-white flex flex-shrink-0 items-center justify-center text-black shadow-lg">
+                      <svg className="w-6 h-6 xl:w-7 xl:h-7" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.5} d="M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.955 11.955 0 01-8.618 3.04A12.02 12.02 0 003 9c0 5.591 3.824 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622 0-1.042-.133-2.052-.382-3.016z" /></svg>
+                    </div>
+                    <div className="text-left w-full">
+                      <p className="text-white text-sm xl:text-base font-bold tracking-wide">تكامل نفاذ</p>
+                      <p className="text-white/70 text-xs mt-0.5">تحقق آمن ومباشر</p>
+                    </div>
                   </div>
                 </div>
 
                 {/* 5. Mid Left — توصيات مخصصة */}
-                <div className="floating-badge absolute flex top-1/2 -translate-y-1/2 left-[-110px] lg:left-[-150px] xl:left-[-190px] border border-white/20 bg-black/50 backdrop-blur-xl rounded-[1.5rem] p-3.5 xl:p-4 items-center gap-3.5 z-30 flex-row-reverse shadow-[0_40px_80px_rgba(0,0,0,0.6)] min-w-[170px] xl:min-w-[190px]" dir="rtl">
-                  <div className="w-12 h-12 xl:w-14 xl:h-14 rounded-full bg-white flex flex-shrink-0 items-center justify-center text-black shadow-lg">
-                    <svg className="w-6 h-6 xl:w-7 xl:h-7" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.5} d="M20 7l-8-4-8 4m16 0l-8 4m8-4v10l-8 4m0-10L4 7m8 4v10M4 7v10l8 4" /></svg>
-                  </div>
-                  <div className="text-left w-full">
-                    <p className="text-white text-sm xl:text-base font-bold tracking-wide">توصيات مخصصة</p>
-                    <p className="text-white/70 text-xs mt-0.5">بناءً على تحليلك</p>
+                <div className="floating-badge absolute flex top-1/2 -translate-y-1/2 left-[-60px] lg:left-[-90px] xl:left-[-110px] border border-white/20 bg-black/50 backdrop-blur-xl rounded-[1.5rem] p-3.5 xl:p-4 items-center gap-3.5 z-30 flex-row-reverse shadow-[0_40px_80px_rgba(0,0,0,0.6)] min-w-[170px] xl:min-w-[190px]" dir="rtl">
+                  <div className="animate-continuous-float-5 flex items-center gap-3.5 w-full h-full flex-row-reverse">
+                    <div className="w-12 h-12 xl:w-14 xl:h-14 rounded-full bg-white flex flex-shrink-0 items-center justify-center text-black shadow-lg">
+                      <svg className="w-6 h-6 xl:w-7 xl:h-7" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.5} d="M20 7l-8-4-8 4m16 0l-8 4m8-4v10l-8 4m0-10L4 7m8 4v10M4 7v10l8 4" /></svg>
+                    </div>
+                    <div className="text-left w-full">
+                      <p className="text-white text-sm xl:text-base font-bold tracking-wide">توصيات مخصصة</p>
+                      <p className="text-white/70 text-xs mt-0.5">بناءً على تحليلك</p>
+                    </div>
                   </div>
                 </div>
 
                 {/* 6. Bottom Left — حماية فائقة */}
-                <div className="floating-badge absolute flex bottom-[6%] left-[-90px] lg:left-[-130px] xl:left-[-170px] border border-white/20 bg-black/50 backdrop-blur-xl rounded-[1.5rem] p-3.5 xl:p-4 items-center gap-3.5 z-30 flex-row-reverse shadow-[0_30px_60px_rgba(0,0,0,0.5)] min-w-[170px] xl:min-w-[190px]" dir="rtl">
-                  <div className="w-12 h-12 xl:w-14 xl:h-14 rounded-full bg-white flex flex-shrink-0 items-center justify-center text-black shadow-lg">
-                    <svg className="w-6 h-6 xl:w-7 xl:h-7" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.5} d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z" /></svg>
-                  </div>
-                  <div className="text-left w-full">
-                    <p className="text-white text-sm xl:text-base font-bold tracking-wide">حماية فائقة</p>
-                    <p className="text-white/70 text-xs mt-0.5">أمان معايير ساما</p>
+                <div className="floating-badge absolute flex bottom-[6%] left-[-40px] lg:left-[-70px] xl:left-[-90px] border border-white/20 bg-black/50 backdrop-blur-xl rounded-[1.5rem] p-3.5 xl:p-4 items-center gap-3.5 z-30 flex-row-reverse shadow-[0_30px_60px_rgba(0,0,0,0.5)] min-w-[170px] xl:min-w-[190px]" dir="rtl">
+                  <div className="animate-continuous-float-6 flex items-center gap-3.5 w-full h-full flex-row-reverse">
+                    <div className="w-12 h-12 xl:w-14 xl:h-14 rounded-full bg-white flex flex-shrink-0 items-center justify-center text-black shadow-lg">
+                      <svg className="w-6 h-6 xl:w-7 xl:h-7" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.5} d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z" /></svg>
+                    </div>
+                    <div className="text-left w-full">
+                      <p className="text-white text-sm xl:text-base font-bold tracking-wide">حماية فائقة</p>
+                      <p className="text-white/70 text-xs mt-0.5">أمان معايير ساما</p>
+                    </div>
                   </div>
                 </div>
 

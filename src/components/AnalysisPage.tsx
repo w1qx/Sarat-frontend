@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { useAppStore } from "@/store/useAppStore";
 import { expectedScenario, worstScenario } from "@/data/scenarios";
 import StatusBadge from "./StatusBadge";
+import { PageBackdrop } from "@/components/ui/page-backdrop";
 import type { Scenario } from "@/data/scenarios";
 
 function fmt(n: number): string {
@@ -38,14 +39,14 @@ const SCEN_COLOR = {
 } as const;
 
 const STATUS_COLOR = {
-  safe: { line: "#2E7D5B", bg: "#E8F5EE" },
-  caution: { line: "#B8860B", bg: "#FFF8E7" },
-  danger: { line: "#C0392B", bg: "#FDEEEC" },
+  safe: { line: "#0F6E9B", bg: "#E7F1F7" },
+  caution: { line: "#8F4A2A", bg: "#F7ECE5" },
+  danger: { line: "#7B3358", bg: "#F5E9EF" },
 } as const;
 
 // Salary-breakdown segments (adjacent-pair CVD ΔE ≥ 27 in this order)
 const SALARY_SEGMENTS = [
-  { key: "installment", label: "القسط الجديد", value: 2950, color: "#C96F49" },
+  { key: "installment", label: "القسط الجديد", value: 2950, color: "#B05B37" },
   { key: "obligations", label: "الالتزامات الحالية", value: 1000, color: "#8B82D8" },
   { key: "expenses", label: "المصروفات الشهرية", value: 5000, color: "#C05B76" },
   { key: "remaining", label: "المتبقي لك", value: 3050, color: "#0E7FB2" },
@@ -366,7 +367,7 @@ function TrendChart({ activeTab, selectedYearIndex, onSelectYear }: TrendChartPr
         {/* Tooltip — lists both series at the hovered year */}
         {tooltip && hoverIdx !== null && (
           <div
-            className="absolute z-10 pointer-events-none bg-white rounded-xl border border-border shadow-lg px-3.5 py-2.5 min-w-[170px]"
+            className="absolute z-10 pointer-events-none bg-white rounded-[15px] border border-border shadow-lg px-3.5 py-2.5 min-w-[170px]"
             style={{
               left: `${tooltip.x}%`,
               top: `${tooltip.y}%`,
@@ -405,7 +406,7 @@ function TrendChart({ activeTab, selectedYearIndex, onSelectYear }: TrendChartPr
 
 function SalaryBreakdownCard() {
   return (
-    <div className="bg-white rounded-2xl border border-border p-6">
+    <div className="bg-white rounded-[15px] border border-border p-6">
       <div className="flex items-start justify-between gap-2 mb-1">
         <h3 className="font-bold text-navy text-sm">توزيع راتبك الشهري</h3>
         <span className="text-xs text-text-secondary">
@@ -483,7 +484,7 @@ function DebtBurndownCard() {
   };
 
   return (
-    <div className="bg-white rounded-2xl border border-border p-6">
+    <div className="bg-white rounded-[15px] border border-border p-6">
       <h3 className="font-bold text-navy text-sm mb-1">مسار سداد الدين</h3>
       <p className="text-xs text-text-secondary mb-4">رصيد التمويل المتبقي بنهاية كل سنة (بآلاف الريالات)</p>
 
@@ -595,7 +596,7 @@ function SalaryProjectionCard() {
   const ticks = [12000, 12500, 13000, 13500];
 
   return (
-    <div className="bg-white rounded-2xl border border-border p-6">
+    <div className="bg-white rounded-[15px] border border-border p-6">
       <h3 className="font-bold text-navy text-sm mb-1">مخطط الراتب المتوقع وخيارات التمويل</h3>
       <p className="text-xs text-text-secondary mb-4">
         مسار راتبك الشهري المتوقع (بالريال) مع موقف التمويل عند منتصف كل سنة — وفق السيناريو المتوقع.
@@ -716,7 +717,7 @@ function SalaryProjectionCard() {
             return (
               <div
                 key={d.year}
-                className={`absolute w-[152px] bg-white rounded-xl border overflow-hidden transition-shadow duration-150 ${
+                className={`absolute w-[152px] bg-white rounded-[15px] border overflow-hidden transition-shadow duration-150 ${
                   hoverIdx === i ? "border-border shadow-md" : "border-border/80 shadow-sm"
                 }`}
                 style={{
@@ -770,7 +771,7 @@ function SalaryProjectionCard() {
 
 function ScenarioTable({ scenario }: { scenario: Scenario }) {
   return (
-    <div className="overflow-x-auto rounded-xl border border-border">
+    <div className="overflow-x-auto rounded-[15px] border border-border">
       <table className="w-full text-sm">
         <thead>
           <tr className="bg-warm-bg text-xs text-text-secondary">
@@ -831,7 +832,9 @@ export default function AnalysisPage() {
   }, [drawerOpen]);
 
   return (
-    <div className="flex-1 max-w-[1000px] mx-auto w-full px-4 py-6 space-y-6">
+    <div className="flex-1 w-full relative bg-[#faf8f5]">
+      <PageBackdrop />
+      <div className="relative z-10 max-w-[1000px] mx-auto w-full px-4 py-6 space-y-6">
       {/* Page Header */}
       <header className="animate-fade-in-up">
         <div className="flex items-center gap-3 mb-3">
@@ -856,11 +859,11 @@ export default function AnalysisPage() {
       </header>
 
       {/* Decision Card — the page verdict, elevated above everything else */}
-      <section className="relative overflow-hidden bg-white rounded-2xl border border-border shadow-[0_1px_3px_rgba(8,47,62,0.06),0_8px_24px_-12px_rgba(8,47,62,0.12)] animate-fade-in-up anim-delay-1">
+      <section className="relative overflow-hidden bg-white rounded-[15px] border border-border shadow-[0_1px_3px_rgba(8,47,62,0.06),0_8px_24px_-12px_rgba(8,47,62,0.12)] animate-fade-in-up anim-delay-1">
         <div className="absolute inset-x-0 top-0 h-1 bg-gradient-to-l from-caution via-caution/60 to-caution/20" aria-hidden="true" />
         <div className="p-6 sm:p-8">
           <div className="flex items-start gap-4 mb-5">
-            <div className="w-12 h-12 rounded-2xl bg-caution-bg text-caution flex-shrink-0 flex items-center justify-center">
+            <div className="w-12 h-12 rounded-[15px] bg-caution-bg text-caution flex-shrink-0 flex items-center justify-center">
               <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
                 <path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z" />
                 <line x1="12" y1="9" x2="12" y2="13" />
@@ -880,7 +883,7 @@ export default function AnalysisPage() {
 
           {/* KPI stat tiles */}
           <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
-            <div className="bg-warm-bg rounded-xl border border-border/60 p-4 flex flex-col">
+            <div className="bg-warm-bg rounded-[15px] border border-border/60 p-4 flex flex-col">
               <div className="flex items-center gap-2 mb-2">
                 <span className="w-7 h-7 rounded-lg bg-white border border-border/60 text-text-secondary flex items-center justify-center flex-shrink-0">
                   <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
@@ -896,7 +899,7 @@ export default function AnalysisPage() {
               <p className="text-[11px] text-text-secondary mt-auto pt-2">ثابت طوال 5 سنوات</p>
             </div>
 
-            <div className="bg-warm-bg rounded-xl border border-border/60 p-4 flex flex-col">
+            <div className="bg-warm-bg rounded-[15px] border border-border/60 p-4 flex flex-col">
               <div className="flex items-center gap-2 mb-2">
                 <span className="w-7 h-7 rounded-lg bg-white border border-border/60 text-text-secondary flex items-center justify-center flex-shrink-0">
                   <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
@@ -915,7 +918,7 @@ export default function AnalysisPage() {
               </div>
             </div>
 
-            <div className="bg-warm-bg rounded-xl border border-border/60 p-4 flex flex-col">
+            <div className="bg-warm-bg rounded-[15px] border border-border/60 p-4 flex flex-col">
               <div className="flex items-center gap-2 mb-2">
                 <span className="w-7 h-7 rounded-lg bg-white border border-border/60 text-text-secondary flex items-center justify-center flex-shrink-0">
                   <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
@@ -940,7 +943,7 @@ export default function AnalysisPage() {
               </div>
             </div>
 
-            <div className="bg-warm-bg rounded-xl border border-border/60 p-4 flex flex-col">
+            <div className="bg-warm-bg rounded-[15px] border border-border/60 p-4 flex flex-col">
               <div className="flex items-center gap-2 mb-2">
                 <span className="w-7 h-7 rounded-lg bg-white border border-border/60 text-text-secondary flex items-center justify-center flex-shrink-0">
                   <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
@@ -971,7 +974,7 @@ export default function AnalysisPage() {
       </section>
 
       {/* Editable Data Bar */}
-      <div className="bg-white rounded-2xl border border-border p-4 sm:px-5 flex flex-wrap items-center gap-2 animate-fade-in-up anim-delay-2">
+      <div className="bg-white rounded-[15px] border border-border p-4 sm:px-5 flex flex-wrap items-center gap-2 animate-fade-in-up anim-delay-2">
         {[
           { label: "مبلغ التمويل", value: "150,000 ريال" },
           { label: "المدة", value: "5 سنوات" },
@@ -997,7 +1000,7 @@ export default function AnalysisPage() {
       </div>
 
       {/* Disclaimer */}
-      <div className="flex items-start gap-2.5 border border-dashed border-border rounded-xl px-4 py-3 text-xs text-text-secondary leading-relaxed">
+      <div className="flex items-start gap-2.5 border border-dashed border-border rounded-[15px] px-4 py-3 text-xs text-text-secondary leading-relaxed">
         <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="flex-shrink-0 mt-0.5">
           <circle cx="12" cy="12" r="10" />
           <line x1="12" y1="16" x2="12" y2="12" />
@@ -1009,7 +1012,7 @@ export default function AnalysisPage() {
       </div>
 
       {/* Scenario Tabs */}
-      <div className="bg-white rounded-2xl border border-border overflow-hidden animate-fade-in-up anim-delay-3">
+      <div className="bg-white rounded-[15px] border border-border overflow-hidden animate-fade-in-up anim-delay-3">
         <div className="flex border-b border-border bg-warm-bg/60" role="tablist" aria-label="سيناريوهات التحليل">
           {(
             [
@@ -1048,14 +1051,14 @@ export default function AnalysisPage() {
         <div className="p-6 space-y-6">
           {/* Bot message */}
           <div className="flex items-start gap-3">
-            <div className="w-9 h-9 rounded-xl bg-purple-light ring-1 ring-purple/20 flex-shrink-0 flex items-center justify-center mt-0.5">
+            <div className="w-9 h-9 rounded-[15px] bg-purple-light ring-1 ring-purple/20 flex-shrink-0 flex items-center justify-center mt-0.5">
               <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#8B82D8" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
                 <path d="M12 2L2 7l10 5 10-5-10-5z" />
                 <path d="M2 17l10 5 10-5" />
                 <path d="M2 12l10 5 10-5" />
               </svg>
             </div>
-            <p className="text-navy leading-relaxed text-sm bg-warm-bg border border-border/60 rounded-2xl rounded-tr-md px-4 py-3">
+            <p className="text-navy leading-relaxed text-sm bg-warm-bg border border-border/60 rounded-[15px] rounded-tr-md px-4 py-3">
               {scenario.message}
             </p>
           </div>
@@ -1100,9 +1103,9 @@ export default function AnalysisPage() {
               </div>
             </div>
 
-            <div className="bg-white rounded-2xl border border-border p-4 sm:p-5">
+            <div className="bg-white rounded-[15px] border border-border p-4 sm:p-5">
               {/* Selected-year detail */}
-              <div className="mb-5 grid grid-cols-1 md:grid-cols-2 gap-4 items-center bg-warm-bg p-5 rounded-2xl border border-border/60">
+              <div className="mb-5 grid grid-cols-1 md:grid-cols-2 gap-4 items-center bg-warm-bg p-5 rounded-[15px] border border-border/60">
                 <div className="flex items-center justify-between border-b md:border-b-0 md:border-l border-border/80 pb-3 md:pb-0 md:pl-5">
                   <div>
                     <span className="text-xs text-text-secondary block mb-1">السنة المختارة:</span>
@@ -1145,7 +1148,7 @@ export default function AnalysisPage() {
               />
 
               {/* Year explanation */}
-              <p className="text-xs text-text-secondary leading-relaxed bg-warm-bg rounded-2xl p-4 border border-border/60 mt-4">
+              <p className="text-xs text-text-secondary leading-relaxed bg-warm-bg rounded-[15px] p-4 border border-border/60 mt-4">
                 💡 {activeYearData.explanation}
               </p>
 
@@ -1166,14 +1169,14 @@ export default function AnalysisPage() {
 
           {/* Scenario Result Summary */}
           <div
-            className={`flex items-start gap-3 rounded-2xl p-5 border ${
+            className={`flex items-start gap-3 rounded-[15px] p-5 border ${
               activeTab === "expected"
                 ? "bg-safe-bg/50 border-safe/20"
                 : "bg-danger-bg/50 border-danger/20"
             }`}
           >
             <div
-              className={`w-9 h-9 rounded-xl flex-shrink-0 flex items-center justify-center ${
+              className={`w-9 h-9 rounded-[15px] flex-shrink-0 flex items-center justify-center ${
                 activeTab === "expected" ? "bg-safe/10 text-safe" : "bg-danger/10 text-danger"
               }`}
             >
@@ -1225,11 +1228,11 @@ export default function AnalysisPage() {
       </section>
 
       {/* Alternative Suggestion */}
-      <section className="relative overflow-hidden bg-white rounded-2xl border border-purple/25">
+      <section className="relative overflow-hidden bg-white rounded-[15px] border border-purple/25">
         <div className="absolute inset-0 bg-gradient-to-bl from-purple-light/60 via-transparent to-transparent pointer-events-none" aria-hidden="true" />
         <div className="relative p-6">
           <div className="flex items-center gap-3 mb-3">
-            <div className="w-10 h-10 rounded-xl bg-purple-light flex items-center justify-center flex-shrink-0">
+            <div className="w-10 h-10 rounded-[15px] bg-purple-light flex items-center justify-center flex-shrink-0">
               <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#8B82D8" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
                 <path d="M9 18h6" />
                 <path d="M10 22h4" />
@@ -1246,14 +1249,14 @@ export default function AnalysisPage() {
           </p>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 mb-5">
-            <div className="bg-white rounded-xl border border-border p-4">
+            <div className="bg-white rounded-[15px] border border-border p-4">
               <p className="text-xs text-text-secondary mb-1.5">مبلغ مقترح</p>
               <div className="flex items-baseline gap-2 flex-wrap">
                 <p className="text-lg font-bold text-navy" style={{ fontVariantNumeric: "tabular-nums" }}>120,000 ريال</p>
                 <p className="text-xs text-text-secondary line-through opacity-70" style={{ fontVariantNumeric: "tabular-nums" }}>150,000</p>
               </div>
             </div>
-            <div className="bg-white rounded-xl border border-border p-4">
+            <div className="bg-white rounded-[15px] border border-border p-4">
               <p className="text-xs text-text-secondary mb-1.5">مدة بديلة</p>
               <div className="flex items-baseline gap-2 flex-wrap">
                 <p className="text-lg font-bold text-navy" style={{ fontVariantNumeric: "tabular-nums" }}>7 سنوات</p>
@@ -1263,12 +1266,12 @@ export default function AnalysisPage() {
           </div>
 
           <div className="flex flex-col sm:flex-row gap-3">
-            <button className="bg-purple hover:bg-purple/90 active:scale-[0.98] text-white font-semibold px-6 py-3 rounded-xl text-sm transition-all duration-150 min-h-[44px] cursor-pointer shadow-sm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-purple">
+            <button className="bg-purple hover:bg-purple/90 active:scale-[0.98] text-white font-semibold px-6 py-3 rounded-[15px] text-sm transition-all duration-150 min-h-[44px] cursor-pointer shadow-sm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-purple">
               تطبيق الاقتراح
             </button>
             <button
               onClick={() => setDrawerOpen(true)}
-              className="border border-border bg-white/70 text-navy font-medium px-6 py-3 rounded-xl text-sm transition-colors hover:bg-warm-bg min-h-[44px] cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-navy/40"
+              className="border border-border bg-white/70 text-navy font-medium px-6 py-3 rounded-[15px] text-sm transition-colors hover:bg-warm-bg min-h-[44px] cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-navy/40"
             >
               تعديل القيم بنفسي
             </button>
@@ -1283,7 +1286,7 @@ export default function AnalysisPage() {
         </p>
         <button
           onClick={() => setStep(3)}
-          className="group inline-flex items-center justify-center gap-2.5 bg-orange hover:bg-orange-hover text-white font-bold px-8 py-4 rounded-2xl text-lg transition-all duration-200 min-h-[52px] cursor-pointer shadow-lg shadow-orange/25 hover:shadow-orange/35 hover:-translate-y-0.5 active:translate-y-0 active:scale-[0.99] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-orange"
+          className="group inline-flex items-center justify-center gap-2.5 bg-orange hover:bg-orange-hover text-white font-bold px-8 py-4 rounded-[15px] text-lg transition-all duration-200 min-h-[52px] cursor-pointer shadow-lg shadow-orange/25 hover:shadow-orange/35 hover:-translate-y-0.5 active:translate-y-0 active:scale-[0.99] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-orange"
         >
           استعراض العروض المناسبة
           <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" className="transition-transform duration-200 group-hover:-translate-x-0.5">
@@ -1309,7 +1312,7 @@ export default function AnalysisPage() {
           >
             <div className="sticky top-0 z-10 bg-white/95 backdrop-blur border-b border-border px-6 py-4 flex items-center justify-between">
               <div className="flex items-center gap-3">
-                <span className="w-9 h-9 rounded-xl bg-orange/10 text-orange flex items-center justify-center">
+                <span className="w-9 h-9 rounded-[15px] bg-orange/10 text-orange flex items-center justify-center">
                   <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
                     <path d="M17 3a2.828 2.828 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5L17 3z" />
                   </svg>
@@ -1322,7 +1325,7 @@ export default function AnalysisPage() {
               <button
                 onClick={() => setDrawerOpen(false)}
                 aria-label="إغلاق"
-                className="p-2 hover:bg-warm-bg rounded-xl transition-colors cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-navy/40"
+                className="p-2 hover:bg-warm-bg rounded-[15px] transition-colors cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-navy/40"
               >
                 <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
                   <line x1="18" y1="6" x2="6" y2="18" />
@@ -1349,7 +1352,7 @@ export default function AnalysisPage() {
                         type="text"
                         inputMode="numeric"
                         defaultValue={field.value}
-                        className="w-full bg-warm-bg border border-border rounded-xl ps-4 pe-16 py-3 text-navy font-semibold transition-colors focus:outline-none focus:border-purple/50 focus:ring-2 focus:ring-purple/20 focus:bg-white min-h-[44px]"
+                        className="w-full bg-warm-bg border border-border rounded-[15px] ps-4 pe-16 py-3 text-navy font-semibold transition-colors focus:outline-none focus:border-purple/50 focus:ring-2 focus:ring-purple/20 focus:bg-white min-h-[44px]"
                         style={{ fontVariantNumeric: "tabular-nums" }}
                       />
                       <span className="absolute end-4 top-1/2 -translate-y-1/2 text-sm text-text-secondary pointer-events-none">
@@ -1362,7 +1365,7 @@ export default function AnalysisPage() {
 
               <button
                 onClick={() => setDrawerOpen(false)}
-                className="w-full mt-6 bg-orange hover:bg-orange-hover active:scale-[0.99] text-white font-semibold py-3.5 rounded-2xl transition-all duration-150 min-h-[48px] cursor-pointer shadow-sm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-orange"
+                className="w-full mt-6 bg-orange hover:bg-orange-hover active:scale-[0.99] text-white font-semibold py-3.5 rounded-[15px] transition-all duration-150 min-h-[48px] cursor-pointer shadow-sm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-orange"
               >
                 حفظ وتحديث التحليل
               </button>
@@ -1370,6 +1373,7 @@ export default function AnalysisPage() {
           </div>
         </div>
       )}
+      </div>
     </div>
   );
 }

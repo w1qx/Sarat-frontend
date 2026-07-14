@@ -5,6 +5,7 @@ import { useAppStore } from "@/store/useAppStore";
 import { questions } from "@/data/questions";
 import { toast } from "@/lib/toast";
 import { Logo } from "@/components/ui/logo";
+import { GridPattern } from "@/components/ui/page-backdrop";
 import { 
   motion, 
   useMotionValue, 
@@ -12,10 +13,18 @@ import {
   useAnimationFrame 
 } from "framer-motion";
 
+/** Arabic-Indic (٠-٩) and Persian (۰-۹) digits → ASCII, so Number() can parse
+ *  anything the user typed or picked from an option. */
+function toAsciiDigits(val: string): string {
+  return val
+    .replace(/[٠-٩]/g, (d) => String(d.charCodeAt(0) - 0x0660))
+    .replace(/[۰-۹]/g, (d) => String(d.charCodeAt(0) - 0x06F0));
+}
+
 function formatNumber(val: string): string {
-  const num = val.replace(/[^0-9]/g, "");
+  const num = toAsciiDigits(val).replace(/[^0-9]/g, "");
   if (!num) return "";
-  return Number(num).toLocaleString("ar-SA");
+  return Number(num).toLocaleString("en-US");
 }
 
 interface ChatMessage {
@@ -61,7 +70,6 @@ export default function ConversationPage() {
     setReviewMode,
     reviewMode,
     setIsAnalyzing,
-    setStep,
   } = useAppStore();
 
   const [inputValue, setInputValue] = useState("");
@@ -135,8 +143,12 @@ export default function ConversationPage() {
       setAnswer(q.id, finalValue);
     } else {
       if (!finalValue) return;
-      const rawValue = finalValue.replace(/[,،\s]/g, "");
-      setAnswer(q.id, rawValue);
+      // Numeric questions store bare ASCII digits so they can be parsed later.
+      // Text answers keep their spaces — stripping them produced "شراءسيارة".
+      const stored = q.isNumericInput
+        ? toAsciiDigits(finalValue).replace(/[^0-9]/g, "")
+        : finalValue;
+      setAnswer(q.id, stored);
     }
 
     const newMessages: ChatMessage[] = [
@@ -291,12 +303,12 @@ export default function ConversationPage() {
     }
   };
 
-  const handleAnalyze = async () => {
-    setIsAnalyzing(true);
+  // Hand off to AnalyzingOverlay, which runs the steps and advances to step 2.
+  // Keeping the timer here was the bug: this component unmounts the instant the
+  // overlay renders, so whoever waited here was waiting inside a dead component.
+  const handleAnalyze = () => {
     setReviewMode(false);
-    await new Promise((r) => setTimeout(r, 3500));
-    setIsAnalyzing(false);
-    setStep(2);
+    setIsAnalyzing(true);
   };
 
   const summaryFields = [
@@ -315,12 +327,18 @@ export default function ConversationPage() {
   const getDisplayValue = (field: typeof summaryFields[0]) => {
     const val = answers[field.key];
     if (!val) return "—";
-    if (field.isNum) {
-      const num = Number(val);
-      if (num === 0 && field.zeroLabel) return field.zeroLabel;
-      return num.toLocaleString("ar-SA") + (field.suffix || "");
-    }
-    return val + (field.suffix || "");
+
+    const normalized = toAsciiDigits(val).trim();
+    const isBareNumber = /^[0-9][0-9,]*$/.test(normalized);
+
+    // Anything that isn't a plain number is already a human label — "لا يوجد",
+    // "3 سنوات", "شراء سيارة". Show it verbatim: coercing it gave NaN ("ليس رقمًا"),
+    // and appending the suffix gave "3 سنوات سنوات".
+    if (!isBareNumber) return val;
+
+    const num = Number(normalized.replace(/,/g, ""));
+    if (num === 0 && field.zeroLabel) return field.zeroLabel;
+    return num.toLocaleString("en-US") + (field.suffix || "");
   };
 
   // Welcome screen
@@ -359,7 +377,7 @@ export default function ConversationPage() {
       onMouseMove={handleMouseMove}
       // -mt cancels the navbar padding on <main> so the grid/background paints
       // behind the notch and fills the corners beside it; pt puts the content back.
-      className="flex-1 min-h-0 flex items-center justify-center w-full relative overflow-hidden bg-[#faf8f5] animate-fade-in -mt-14 sm:-mt-16 pb-4 sm:pb-6 pt-[4.5rem] sm:pt-[5.5rem]"
+      className="flex-1 min-h-0 flex items-center justify-center w-full relative overflow-hidden bg-[#faf8f5] animate-fade-in -mt-16 md:-mt-28 pb-4 sm:pb-6 pt-[5rem] md:pt-[8rem]"
     >
       {/* Background Grid Pattern (faint static grid) */}
       <div className="absolute -inset-y-96 inset-x-0 z-0 opacity-[0.25] pointer-events-none">
@@ -381,12 +399,12 @@ export default function ConversationPage() {
       </div>
 
       {reviewMode ? (
-        <div className="w-[92%] max-w-[1100px] relative bg-white border border-border rounded-[32px] p-6 sm:p-8 shadow-[0_25px_60px_rgba(8,47,62,0.15)] z-10 animate-fade-in-up mx-auto max-h-full overflow-y-auto" dir="rtl">
-          <div className="flex items-center gap-3 mb-6">
-            <div className="w-10 h-10 rounded-full bg-purple-light flex items-center justify-center">
-              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#8B82D8" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                <polyline points="20 6 9 17 4 12" />
-              </svg>
+        // Same shell as the chat: grey outer frame at the navbar's width, white panel inset inside it.
+        <div className="flex w-[92%] max-w-[820px] mt-8 md:mt-12 max-h-[calc(100%-2rem)] md:max-h-[calc(100%-3rem)] relative bg-slate-50/95 border border-border rounded-[32px] p-4 md:p-5 shadow-[0_25px_60px_rgba(8,47,62,0.15)] z-10 animate-fade-in-up mx-auto" dir="rtl">
+        <div className="flex-1 min-w-0 bg-white rounded-[24px] border border-border/85 shadow-[0_15px_40px_rgba(8,47,62,0.08)] p-5 sm:p-6 overflow-y-auto">
+          <div className="flex items-center gap-3 mb-5">
+            <div className="w-10 h-10 rounded-full bg-navy flex items-center justify-center shrink-0">
+              <Logo className="w-7 h-7 text-white" />
             </div>
             <div>
               <p className="font-semibold text-navy">اكتملت المعلومات الأساسية</p>
@@ -394,11 +412,11 @@ export default function ConversationPage() {
             </div>
           </div>
 
-          <div className="space-y-3">
+          <div className="space-y-2">
             {summaryFields.map((field) => (
               <div
                 key={field.key}
-                className="flex items-center justify-between py-3 px-4 rounded-[10px] bg-warm-bg"
+                className="flex items-center justify-between py-2.5 px-3.5 rounded-[20px] bg-warm-bg"
               >
                 <span className="text-sm text-text-secondary">{field.label}</span>
                 <div className="flex items-center gap-2">
@@ -416,7 +434,7 @@ export default function ConversationPage() {
             ))}
           </div>
 
-          <div className="flex flex-col sm:flex-row gap-3 mt-8">
+          <div className="flex flex-col sm:flex-row gap-3 mt-6">
             <button
               onClick={handleAnalyze}
               className="bg-orange hover:bg-orange-hover text-white font-semibold px-6 py-3.5 rounded-full text-base transition-colors flex-1 min-h-[48px]"
@@ -437,6 +455,7 @@ export default function ConversationPage() {
             </button>
           </div>
         </div>
+        </div>
       ) : (
         <div className="flex flex-col md:flex-row items-stretch w-[92%] max-w-[1100px] h-[680px] mt-8 md:mt-12 max-h-[calc(100%-2rem)] md:max-h-[calc(100%-3rem)] relative bg-slate-50/95 border border-border rounded-[32px] p-4 md:p-5 gap-4 md:gap-5 shadow-[0_25px_60px_rgba(8,47,62,0.15)] z-10" dir="rtl">
         
@@ -453,7 +472,7 @@ export default function ConversationPage() {
             </div>
 
             {/* Connection status — title sits at the start (right in RTL), badge at the end */}
-            <div className="bg-white border border-border/70 rounded-[10px] p-4 mb-4 shadow-[0_6px_20px_-8px_rgba(8,47,62,0.18)]">
+            <div className="bg-white border border-border/70 rounded-[20px] p-4 mb-4 shadow-[0_6px_20px_-8px_rgba(8,47,62,0.18)]">
               <div className="flex items-center justify-between gap-2 mb-2.5">
                 <div className="flex items-center gap-2 min-w-0">
                   <span className="w-7 h-7 rounded-full bg-navy/5 text-navy flex items-center justify-center shrink-0" aria-hidden="true">
@@ -486,7 +505,7 @@ export default function ConversationPage() {
                   { label: "قطاع العمل", value: "حكومي" },
                   { label: "مدة الخدمة", value: "سنتان" },
                 ].map((item, idx) => (
-                  <div key={idx} className="flex items-center justify-between gap-2 p-2.5 px-4 rounded-[10px] text-xs bg-white/50 border border-border/40 text-navy">
+                  <div key={idx} className="flex items-center justify-between gap-2 p-2.5 px-4 rounded-[20px] text-xs bg-white/50 border border-border/40 text-navy">
                     <span className="text-text-secondary truncate">{item.label}</span>
                     <span className="font-semibold shrink-0" style={{ fontVariantNumeric: "tabular-nums" }}>
                       {item.value}
@@ -497,7 +516,7 @@ export default function ConversationPage() {
             </div>
           </div>
 
-          <div className="mt-4 bg-emerald-500/10 border border-emerald-500/10 rounded-[10px] p-2.5 px-3.5 flex items-center gap-2 justify-end">
+          <div className="mt-4 bg-emerald-500/10 border border-emerald-500/10 rounded-[20px] p-2.5 px-3.5 flex items-center gap-2 justify-end">
             <span className="text-[10.5px] text-emerald-800 font-bold">تم اختصار 3 أسئلة مالية</span>
             <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />
           </div>
@@ -555,7 +574,7 @@ export default function ConversationPage() {
                           </p>
                         )}
                         {activeQuestions[msg.questionIndex]?.examples && (
-                          <p className="text-xs text-text-secondary mt-2 bg-warm-bg/50 px-3 py-2 rounded-[10px] border border-border/40 font-medium">
+                          <p className="text-xs text-text-secondary mt-2 bg-warm-bg/50 px-3 py-2 rounded-[20px] border border-border/40 font-medium">
                             {activeQuestions[msg.questionIndex].examples}
                           </p>
                         )}
@@ -594,7 +613,7 @@ export default function ConversationPage() {
                   لماذا نحتاج هذه المعلومة؟
                 </button>
                 {whyOpen && (
-                  <p className="text-xs text-text-secondary mt-1.5 bg-purple-light/60 border border-purple/10 rounded-[10px] px-4 py-2.5 leading-relaxed">
+                  <p className="text-xs text-text-secondary mt-1.5 bg-purple-light/60 border border-purple/10 rounded-[20px] px-4 py-2.5 leading-relaxed">
                     {currentQ.whyNeeded}
                   </p>
                 )}
@@ -733,71 +752,4 @@ export default function ConversationPage() {
     </div>
   );
 }
-
-const GridPattern = ({ offsetX, offsetY }: { offsetX: any; offsetY: any }) => {
-  return (
-    <svg className="w-full h-full">
-      <defs>
-        <motion.pattern
-          id="grid-pattern"
-          width="160"
-          height="160"
-          patternUnits="userSpaceOnUse"
-          x={offsetX}
-          y={offsetY}
-        >
-          {/* Grid lines spaced at 40px intervals */}
-          <path
-            d="M 160 0 L 0 0 0 160 M 40 0 L 40 160 M 80 0 L 80 160 M 120 0 L 120 160 M 0 40 L 160 40 M 0 80 L 160 80 M 0 120 L 160 120"
-            fill="none"
-            stroke="currentColor"
-            strokeWidth="1"
-            className="text-navy/10" 
-          />
-          {/* Sarat Logo inside diagonal box 1: Row 0, Col 3 */}
-          <svg x="128" y="8" width="24" height="24" viewBox="150 170 230 125" className="text-navy/20 fill-current">
-            <g transform="translate(0.000000,500.000000) scale(0.100000,-0.100000)">
-              <path d="M1990 3050 c-8 -5 -51 -10 -95 -10 -142 0 -149 -3 -195 -80 -46 -79 -51 -105 -17 -97 12 3 69 9 127 12 58 4 112 9 121 11 19 5 109 137 109 159 0 17 -27 20 -50 5z"/>
-              <path d="M2188 2907 c-115 -92 -114 -91 -94 -118 14 -20 16 -58 16 -255 0 -250 -1 -244 53 -244 51 0 98 22 117 53 19 30 20 52 20 318 0 273 -4 311 -29 308 -4 0 -41 -28 -83 -62z"/>
-              <path d="M3363 2870 c-67 -31 -83 -43 -83 -60 0 -20 4 -22 37 -15 41 7 154 61 165 79 14 21 8 36 -14 35 -13 0 -60 -18 -105 -39z"/>
-              <path d="M3563 2739 c-57 -45 -63 -53 -63 -87 0 -41 -14 -62 -42 -62 -15 0 -18 9 -18 55 0 59 -5 64 -55 45 -14 -5 -33 -23 -43 -39 -32 -56 -82 -43 -82 21 0 43 -43 38 -110 -12 l-54 -40 -346 0 -346 0 -27 -28 c-27 -28 -27 -29 -27 -175 l0 -147 -40 -25 c-22 -14 -40 -28 -40 -31 0 -13 74 -34 119 -34 71 0 115 24 137 74 l19 41 400 5 c377 5 402 6 432 25 l32 20 34 -33 c28 -28 40 -32 84 -32 69 0 99 13 123 52 18 30 20 51 20 239 0 179 -2 208 -16 213 -24 9 -25 9 -91 -45z"/>
-              <path d="M1712 2622 l-153 -147 1 -45 c0 -66 30 -223 45 -239 8 -7 21 -11 30 -7 13 5 15 14 10 44 l-6 39 154 6 c177 6 190 11 233 85 21 35 28 64 32 118 5 72 4 72 -48 165 -100 173 -98 173 -298 -19z m100 -59 c14 -15 48 -87 48 -99 0 -6 -122 -4 -163 3 l-38 6 52 53 c57 57 77 65 101 37z"/>
-            </g>
-          </svg>
-          {/* Sarat Logo inside diagonal box 2: Row 1, Col 0 */}
-          <svg x="8" y="48" width="24" height="24" viewBox="150 170 230 125" className="text-navy/20 fill-current">
-            <g transform="translate(0.000000,500.000000) scale(0.100000,-0.100000)">
-              <path d="M1990 3050 c-8 -5 -51 -10 -95 -10 -142 0 -149 -3 -195 -80 -46 -79 -51 -105 -17 -97 12 3 69 9 127 12 58 4 112 9 121 11 19 5 109 137 109 159 0 17 -27 20 -50 5z"/>
-              <path d="M2188 2907 c-115 -92 -114 -91 -94 -118 14 -20 16 -58 16 -255 0 -250 -1 -244 53 -244 51 0 98 22 117 53 19 30 20 52 20 318 0 273 -4 311 -29 308 -4 0 -41 -28 -83 -62z"/>
-              <path d="M3363 2870 c-67 -31 -83 -43 -83 -60 0 -20 4 -22 37 -15 41 7 154 61 165 79 14 21 8 36 -14 35 -13 0 -60 -18 -105 -39z"/>
-              <path d="M3563 2739 c-57 -45 -63 -53 -63 -87 0 -41 -14 -62 -42 -62 -15 0 -18 9 -18 55 0 59 -5 64 -55 45 -14 -5 -33 -23 -43 -39 -32 -56 -82 -43 -82 21 0 43 -43 38 -110 -12 l-54 -40 -346 0 -346 0 -27 -28 c-27 -28 -27 -29 -27 -175 l0 -147 -40 -25 c-22 -14 -40 -28 -40 -31 0 -13 74 -34 119 -34 71 0 115 24 137 74 l19 41 400 5 c377 5 402 6 432 25 l32 20 34 -33 c28 -28 40 -32 84 -32 69 0 99 13 123 52 18 30 20 51 20 239 0 179 -2 208 -16 213 -24 9 -25 9 -91 -45z"/>
-              <path d="M1712 2622 l-153 -147 1 -45 c0 -66 30 -223 45 -239 8 -7 21 -11 30 -7 13 5 15 14 10 44 l-6 39 154 6 c177 6 190 11 233 85 21 35 28 64 32 118 5 72 4 72 -48 165 -100 173 -98 173 -298 -19z m100 -59 c14 -15 48 -87 48 -99 0 -6 -122 -4 -163 3 l-38 6 52 53 c57 57 77 65 101 37z"/>
-            </g>
-          </svg>
-          {/* Sarat Logo inside diagonal box 3: Row 2, Col 1 */}
-          <svg x="48" y="88" width="24" height="24" viewBox="150 170 230 125" className="text-navy/20 fill-current">
-            <g transform="translate(0.000000,500.000000) scale(0.100000,-0.100000)">
-              <path d="M1990 3050 c-8 -5 -51 -10 -95 -10 -142 0 -149 -3 -195 -80 -46 -79 -51 -105 -17 -97 12 3 69 9 127 12 58 4 112 9 121 11 19 5 109 137 109 159 0 17 -27 20 -50 5z"/>
-              <path d="M2188 2907 c-115 -92 -114 -91 -94 -118 14 -20 16 -58 16 -255 0 -250 -1 -244 53 -244 51 0 98 22 117 53 19 30 20 52 20 318 0 273 -4 311 -29 308 -4 0 -41 -28 -83 -62z"/>
-              <path d="M3363 2870 c-67 -31 -83 -43 -83 -60 0 -20 4 -22 37 -15 41 7 154 61 165 79 14 21 8 36 -14 35 -13 0 -60 -18 -105 -39z"/>
-              <path d="M3563 2739 c-57 -45 -63 -53 -63 -87 0 -41 -14 -62 -42 -62 -15 0 -18 9 -18 55 0 59 -5 64 -55 45 -14 -5 -33 -23 -43 -39 -32 -56 -82 -43 -82 21 0 43 -43 38 -110 -12 l-54 -40 -346 0 -346 0 -27 -28 c-27 -28 -27 -29 -27 -175 l0 -147 -40 -25 c-22 -14 -40 -28 -40 -31 0 -13 74 -34 119 -34 71 0 115 24 137 74 l19 41 400 5 c377 5 402 6 432 25 l32 20 34 -33 c28 -28 40 -32 84 -32 69 0 99 13 123 52 18 30 20 51 20 239 0 179 -2 208 -16 213 -24 9 -25 9 -91 -45z"/>
-              <path d="M1712 2622 l-153 -147 1 -45 c0 -66 30 -223 45 -239 8 -7 21 -11 30 -7 13 5 15 14 10 44 l-6 39 154 6 c177 6 190 11 233 85 21 35 28 64 32 118 5 72 4 72 -48 165 -100 173 -98 173 -298 -19z m100 -59 c14 -15 48 -87 48 -99 0 -6 -122 -4 -163 3 l-38 6 52 53 c57 57 77 65 101 37z"/>
-            </g>
-          </svg>
-          {/* Sarat Logo inside diagonal box 4: Row 3, Col 2 */}
-          <svg x="88" y="128" width="24" height="24" viewBox="150 170 230 125" className="text-navy/20 fill-current">
-            <g transform="translate(0.000000,500.000000) scale(0.100000,-0.100000)">
-              <path d="M1990 3050 c-8 -5 -51 -10 -95 -10 -142 0 -149 -3 -195 -80 -46 -79 -51 -105 -17 -97 12 3 69 9 127 12 58 4 112 9 121 11 19 5 109 137 109 159 0 17 -27 20 -50 5z"/>
-              <path d="M2188 2907 c-115 -92 -114 -91 -94 -118 14 -20 16 -58 16 -255 0 -250 -1 -244 53 -244 51 0 98 22 117 53 19 30 20 52 20 318 0 273 -4 311 -29 308 -4 0 -41 -28 -83 -62z"/>
-              <path d="M3363 2870 c-67 -31 -83 -43 -83 -60 0 -20 4 -22 37 -15 41 7 154 61 165 79 14 21 8 36 -14 35 -13 0 -60 -18 -105 -39z"/>
-              <path d="M3563 2739 c-57 -45 -63 -53 -63 -87 0 -41 -14 -62 -42 -62 -15 0 -18 9 -18 55 0 59 -5 64 -55 45 -14 -5 -33 -23 -43 -39 -32 -56 -82 -43 -82 21 0 43 -43 38 -110 -12 l-54 -40 -346 0 -346 0 -27 -28 c-27 -28 -27 -29 -27 -175 l0 -147 -40 -25 c-22 -14 -40 -28 -40 -31 0 -13 74 -34 119 -34 71 0 115 24 137 74 l19 41 400 5 c377 5 402 6 432 25 l32 20 34 -33 c28 -28 40 -32 84 -32 69 0 99 13 123 52 18 30 20 51 20 239 0 179 -2 208 -16 213 -24 9 -25 9 -91 -45z"/>
-              <path d="M1712 2622 l-153 -147 1 -45 c0 -66 30 -223 45 -239 8 -7 21 -11 30 -7 13 5 15 14 10 44 l-6 39 154 6 c177 6 190 11 233 85 21 35 28 64 32 118 5 72 4 72 -48 165 -100 173 -98 173 -298 -19z m100 -59 c14 -15 48 -87 48 -99 0 -6 -122 -4 -163 3 l-38 6 52 53 c57 57 77 65 101 37z"/>
-            </g>
-          </svg>
-        </motion.pattern>
-      </defs>
-      <rect width="100%" height="100%" fill="url(#grid-pattern)" />
-    </svg>
-  );
-};
 

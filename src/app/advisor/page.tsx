@@ -16,7 +16,9 @@ export default function AdvisorPage() {
     <div className="tamweel-theme min-h-screen relative flex flex-col overflow-x-hidden !bg-[#faf8f5]">
       <OpticalBezel />
       <Navbar />
-      <main className="flex-1 flex flex-col pt-14 sm:pt-16">
+      {/* The notch navbar is ~104px tall on md+ (80px logo + padding), not 64px —
+          reserve its real height or the page header renders behind it. */}
+      <main className="flex-1 flex flex-col pt-16 md:pt-28">
         {isAnalyzing ? (
           <AnalyzingOverlay />
         ) : currentStep === 1 ? (

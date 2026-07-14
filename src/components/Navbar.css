@@ -13,10 +13,12 @@
   width: 92%;
   max-width: 1100px;
   transition: all 0.3s ease;
+  /* Resting shadow: the scrolled state never fires on pages that don't scroll. */
+  box-shadow: 0 8px 24px -10px rgba(8, 47, 62, 0.18);
 }
 
 .navbar-notch--scrolled {
-  box-shadow: 0 10px 30px rgba(0,0,0,0.08);
+  box-shadow: 0 12px 32px -8px rgba(8, 47, 62, 0.26);
 }
 
 /* Fluid Bezel Connectors (Inverse Radial Box Shadows) */

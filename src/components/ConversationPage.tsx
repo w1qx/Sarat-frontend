@@ -1,31 +1,82 @@
 "use client";
 
-import React, { useState, useRef, useEffect, useCallback } from "react";
-import { useAppStore } from "@/store/useAppStore";
-import { questions } from "@/data/questions";
+import React, { useState, useRef, useEffect, useCallback, useMemo } from "react";
+import { useAppStore, REQUIRED_FIELDS, completeInput } from "@/store/useAppStore";
+import { getQuestions, type ScopedQuestion } from "@/lib/api/chat";
+import { getFeatureFlags } from "@/lib/api/feature-flags";
+import { ApiError } from "@/lib/api/client";
 import { toast } from "@/lib/toast";
 import { Logo } from "@/components/ui/logo";
 import { GridPattern } from "@/components/ui/page-backdrop";
-import { 
-  motion, 
-  useMotionValue, 
-  useMotionTemplate, 
-  useAnimationFrame 
+import type { UserFinancialData } from "@shared/types";
+import {
+  motion,
+  useMotionValue,
+  useMotionTemplate,
+  useAnimationFrame,
 } from "framer-motion";
 
-/** Arabic-Indic (٠-٩) and Persian (۰-۹) digits → ASCII, so Number() can parse
- *  anything the user typed or picked from an option. */
+/* ------------------------------------------------------------------ */
+/* Value handling                                                      */
+/* ------------------------------------------------------------------ */
+
+/** Fields the backend types as numbers; everything else is an enum answered by quick reply. */
+const NUMERIC_FIELDS = new Set<keyof UserFinancialData>([
+  "financingAmount",
+  "termYears",
+  "grossSalary",
+  "additionalIncome",
+  "existingCommitments",
+  "monthlyExpenses",
+  "savings",
+  "tenureYears",
+]);
+
+/** Arabic-Indic (٠-٩) and Persian (۰-۹) digits → ASCII, so Number() can parse what was typed. */
 function toAsciiDigits(val: string): string {
   return val
     .replace(/[٠-٩]/g, (d) => String(d.charCodeAt(0) - 0x0660))
     .replace(/[۰-۹]/g, (d) => String(d.charCodeAt(0) - 0x06F0));
 }
 
-function formatNumber(val: string): string {
-  const num = toAsciiDigits(val).replace(/[^0-9]/g, "");
-  if (!num) return "";
-  return Number(num).toLocaleString("en-US");
+function parseNumber(val: string): number | null {
+  const digits = toAsciiDigits(val).replace(/[^0-9]/g, "");
+  if (!digits) return null;
+  const n = Number(digits);
+  return Number.isFinite(n) ? n : null;
 }
+
+/**
+ * The backend's bounds, mirrored so a bad answer is caught AT THE QUESTION instead of being
+ * accepted here and rejected by the API at submit time with an opaque "Invalid request body".
+ * Financing amount and salary must be > 0; the term must be at least one year.
+ */
+const BOUNDS: Partial<Record<keyof UserFinancialData, { min: number; max: number; msg: string }>> = {
+  financingAmount: { min: 1, max: 10_000_000, msg: "أدخل مبلغاً أكبر من صفر (حتى 10,000,000 ريال)." },
+  termYears: { min: 1, max: 30, msg: "مدة السداد يجب أن تكون بين سنة و30 سنة." },
+  grossSalary: { min: 1, max: 1_000_000, msg: "أدخل راتباً أكبر من صفر." },
+  additionalIncome: { min: 0, max: 1_000_000, msg: "أدخل مبلغاً بين 0 و1,000,000 ريال." },
+  existingCommitments: { min: 0, max: 1_000_000, msg: "أدخل مبلغاً بين 0 و1,000,000 ريال." },
+  monthlyExpenses: { min: 0, max: 1_000_000, msg: "أدخل مبلغاً بين 0 و1,000,000 ريال." },
+  savings: { min: 0, max: 10_000_000, msg: "أدخل مبلغاً بين 0 و10,000,000 ريال." },
+  tenureYears: { min: 0, max: 60, msg: "مدة الخدمة يجب أن تكون بين 0 و60 سنة." },
+};
+
+/** Returns an Arabic error, or null when the value is acceptable to the backend. */
+function validate(field: keyof UserFinancialData, value: number): string | null {
+  const b = BOUNDS[field];
+  if (!b) return null;
+  if (!Number.isInteger(value) || value < b.min || value > b.max) return b.msg;
+  return null;
+}
+
+function formatNumber(val: string | number): string {
+  const n = typeof val === "number" ? val : parseNumber(val);
+  return n === null ? "" : n.toLocaleString("en-US");
+}
+
+/** Fields measured in years read badly with a ريال suffix. */
+const YEAR_FIELDS = new Set<keyof UserFinancialData>(["termYears", "tenureYears"]);
 
 interface ChatMessage {
   type: "bot" | "user";
@@ -48,14 +99,9 @@ export default function ConversationPage() {
   const gridOffsetX = useMotionValue(0);
   const gridOffsetY = useMotionValue(0);
 
-  const speedX = 0.5; 
-  const speedY = 0.5;
-
   useAnimationFrame(() => {
-    const currentX = gridOffsetX.get();
-    const currentY = gridOffsetY.get();
-    gridOffsetX.set((currentX + speedX) % 40);
-    gridOffsetY.set((currentY + speedY) % 40);
+    gridOffsetX.set((gridOffsetX.get() + 0.5) % 40);
+    gridOffsetY.set((gridOffsetY.get() + 0.5) % 40);
   });
 
   const maskImage = useMotionTemplate`radial-gradient(300px circle at ${mouseX}px ${mouseY}px, black, transparent)`;
@@ -74,28 +120,90 @@ export default function ConversationPage() {
 
   const [inputValue, setInputValue] = useState("");
   const [messages, setMessages] = useState<ChatMessage[]>([]);
-  const [subAnswers, setSubAnswers] = useState<Record<string, string>>({});
-  const [whyOpen, setWhyOpen] = useState(false);
   const messagesEndRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
 
   const [isListening, setIsListening] = useState(false);
-  const recognitionRef = useRef<any>(null);
+  const recognitionRef = useRef<SpeechRecognitionLike | null>(null);
 
-  const [samaConnected, setSamaConnected] = useState(true);
+  /* --- The questions come from the backend. There is no local list. --- */
+  const [questions, setQuestions] = useState<ScopedQuestion[] | null>(null);
+  const [loadError, setLoadError] = useState<string | null>(null);
+  const [openBanking, setOpenBanking] = useState(false);
 
-  const SAMA_QUESTIONS = ["salary", "obligations", "work"];
-  const activeQuestions = questions.filter(
-    (q) => !(samaConnected && SAMA_QUESTIONS.includes(q.id))
-  );
+  useEffect(() => {
+    const controller = new AbortController();
 
-  const totalQuestions = activeQuestions.length;
-  const currentQ = activeQuestions[currentQuestion];
+    getQuestions(controller.signal)
+      .then(setQuestions)
+      .catch((e: unknown) => {
+        if (e instanceof DOMException && e.name === "AbortError") return;
+        setLoadError(
+          e instanceof ApiError ? e.message : "تعذّر تحميل الأسئلة من الخادم.",
+        );
+      });
+
+    // The SAMA / open-banking import is a backend capability, not a UI toggle: if the flag is
+    // off there is nothing to import, and we must not pretend otherwise.
+    getFeatureFlags(controller.signal)
+      .then((flags) => setOpenBanking(flags.find((f) => f.key === "open_banking")?.enabled ?? false))
+      .catch(() => setOpenBanking(false));
+
+    return () => controller.abort();
+  }, []);
+
+  const totalQuestions = questions?.length ?? REQUIRED_FIELDS.length;
+  const currentQ = questions?.[currentQuestion];
   const progress = (currentQuestion / totalQuestions) * 100;
 
+  /** field → value → Arabic label, built from the backend's own quick replies. */
+  const labelFor = useMemo(() => {
+    const map = new Map<string, Map<string, string>>();
+    for (const q of questions ?? []) {
+      if (!q.quickReplies) continue;
+      map.set(q.field, new Map(q.quickReplies.map((r) => [r.value, r.ar])));
+    }
+    return (field: keyof UserFinancialData, value: unknown): string => {
+      const enumLabel = map.get(field)?.get(String(value));
+      if (enumLabel) return enumLabel;
+      if (typeof value === "number") {
+        return YEAR_FIELDS.has(field)
+          ? `${formatNumber(value)} ${value === 2 ? "سنتان" : "سنة"}`
+          : `${formatNumber(value)} ريال`;
+      }
+      return value === undefined || value === null || value === "" ? "—" : String(value);
+    };
+  }, [questions]);
+
+  const isNumericQ = currentQ ? NUMERIC_FIELDS.has(currentQ.field) : false;
+
+  /** The input tells the user what it wants, rather than letting them discover it by failing. */
+  const inputPlaceholder = !currentQ
+    ? "اكتب إجابتك هنا..."
+    : isNumericQ
+      ? YEAR_FIELDS.has(currentQ.field)
+        ? "اكتب عدد السنوات..."
+        : "اكتب المبلغ بالريال..."
+      : "اكتب إجابتك أو اختر من الخيارات...";
+
+  const inputHint = useMemo(() => {
+    if (!currentQ) return null;
+
+    if (isNumericQ) {
+      const b = BOUNDS[currentQ.field];
+      if (!b) return null;
+      return YEAR_FIELDS.has(currentQ.field)
+        ? `القيمة المقبولة: من ${b.min} إلى ${b.max} سنة.`
+        : `القيمة المقبولة: من ${b.min.toLocaleString("en-US")} إلى ${b.max.toLocaleString("en-US")} ريال.`;
+    }
+
+    if (currentQ.quickReplies) return "اختر أحد الخيارات بالأعلى، أو اكتبه كما هو.";
+    return null;
+  }, [currentQ, isNumericQ]);
+
   const scrollToBottom = useCallback(() => {
-    // block:"nearest" keeps the scroll inside the message list — the default
-    // ("start") also scrolls every ancestor, which drags the whole page.
+    // block:"nearest" keeps the scroll inside the message list — the default ("start")
+    // also scrolls every ancestor, which drags the whole page.
     messagesEndRef.current?.scrollIntoView({ behavior: "smooth", block: "nearest" });
   }, []);
 
@@ -103,245 +211,157 @@ export default function ConversationPage() {
     scrollToBottom();
   }, [messages, scrollToBottom]);
 
+  // Each new question hands the caret straight back to the user.
+  useEffect(() => {
+    if (chatStarted && !reviewMode) inputRef.current?.focus();
+  }, [currentQuestion, chatStarted, reviewMode]);
+
   const handleStart = () => {
+    if (!questions || questions.length === 0) return;
     setChatStarted(true);
-    if (samaConnected) {
-      setAnswer("salary", "12000");
-      setAnswer("obligations", "1000");
-      setAnswer("work", "حكومي، سنتان");
-    }
-    setMessages([
-      {
-        type: "bot",
-        text: activeQuestions[0].text,
-        questionIndex: 0,
-      },
-    ]);
+    setMessages([{ type: "bot", text: questions[0].ar, questionIndex: 0 }]);
   };
 
-  const handleOptionClick = (value: string, label: string) => {
-    if (value === "") {
-      inputRef.current?.focus();
-      return;
-    }
-    const q = activeQuestions[currentQuestion];
-    const finalVal = q.isNumericInput ? formatNumber(value) : label;
-    handleSend(finalVal);
-  };
+  /** Commits one typed answer and advances, or flips to review when the last field is in. */
+  const commit = (field: keyof UserFinancialData, value: string | number, display: string) => {
+    setAnswer(field, value as never);
 
-  const handleSubAnswer = (subId: string, value: string) => {
-    setSubAnswers((prev) => ({ ...prev, [subId]: value }));
-  };
+    const next = currentQuestion + 1;
+    const newMessages: ChatMessage[] = [...messages, { type: "user", text: display }];
 
-  const handleSend = (overrideValue?: string) => {
-    const q = activeQuestions[currentQuestion];
-    let finalValue = overrideValue !== undefined ? overrideValue.trim() : inputValue.trim();
-
-    if (q.subQuestions) {
-      if (q.subQuestions.some((sq) => !subAnswers[sq.id])) return;
-      finalValue = q.subQuestions.map((sq) => subAnswers[sq.id]).join("، ");
-      setAnswer(q.id, finalValue);
-    } else {
-      if (!finalValue) return;
-      // Numeric questions store bare ASCII digits so they can be parsed later.
-      // Text answers keep their spaces — stripping them produced "شراءسيارة".
-      const stored = q.isNumericInput
-        ? toAsciiDigits(finalValue).replace(/[^0-9]/g, "")
-        : finalValue;
-      setAnswer(q.id, stored);
-    }
-
-    const newMessages: ChatMessage[] = [
-      ...messages,
-      { type: "user", text: finalValue },
-    ];
-
-    const nextQ = currentQuestion + 1;
-    if (nextQ < activeQuestions.length) {
-      newMessages.push({
-        type: "bot",
-        text: activeQuestions[nextQ].text,
-        questionIndex: nextQ,
-      });
-      setCurrentQuestion(nextQ);
+    if (questions && next < questions.length) {
+      newMessages.push({ type: "bot", text: questions[next].ar, questionIndex: next });
+      setCurrentQuestion(next);
     } else {
       setReviewMode(true);
     }
 
     setMessages(newMessages);
     setInputValue("");
-    setSubAnswers({});
-    setWhyOpen(false);
   };
 
-  // Voice Input Speech Recognition (On-Demand Activation)
-  const startListening = () => {
-    if (typeof window === "undefined") return;
+  const handleQuickReply = (value: string, label: string) => {
+    if (!currentQ) return;
+    commit(currentQ.field, value, label);
+  };
 
-    const SpeechRecognition =
-      (window as any).SpeechRecognition || (window as any).webkitSpeechRecognition;
+  const handleSend = () => {
+    if (!currentQ) return;
+    const raw = inputValue.trim();
+    if (!raw) return;
 
-    if (!SpeechRecognition) {
-      toast.error("ميزة الإملاء الصوتي غير مدعومة في متصفحك. يرجى استخدام متصفح يدعمها مثل Google Chrome.");
+    if (NUMERIC_FIELDS.has(currentQ.field)) {
+      const n = parseNumber(raw);
+      if (n === null) {
+        toast.error("من فضلك اكتب رقماً.");
+        return;
+      }
+
+      const invalid = validate(currentQ.field, n);
+      if (invalid) {
+        toast.error(invalid);
+        return;
+      }
+
+      commit(currentQ.field, n, labelFor(currentQ.field, n));
       return;
     }
 
-    try {
-      const rec = new SpeechRecognition();
-      rec.continuous = false;
-      rec.lang = "ar-SA";
-      rec.interimResults = false;
-
-      rec.onstart = () => {
-        setIsListening(true);
-      };
-
-      rec.onend = () => {
-        setIsListening(false);
-      };
-
-      rec.onerror = (event: any) => {
-        console.error("Speech recognition error", event.error);
-        if (event.error === 'not-allowed') {
-          toast.error("يرجى السماح بالوصول إلى الميكروفون من إعدادات المتصفح.");
-        } else {
-          toast.error("حدث خطأ أثناء التعرف على الصوت. يرجى المحاولة مرة أخرى.");
-        }
-        setIsListening(false);
-      };
-
-      rec.onresult = (event: any) => {
-        const transcript = event.results[0][0].transcript;
-        if (transcript) {
-          setInputValue((prev) => {
-            const spaced = prev ? prev + " " : "";
-            const q = activeQuestions[currentQuestion];
-            if (q?.isNumericInput) {
-              const parsedNumber = transcript.replace(/[^0-9]/g, "");
-              if (parsedNumber) {
-                return formatNumber(parsedNumber);
-              }
-            }
-            return prev + transcript;
-          });
-        }
-      };
-
-      recognitionRef.current = rec;
-      rec.start();
-    } catch (err) {
-      console.error(err);
-      setIsListening(false);
+    // A non-numeric field is an enum: only its quick replies are valid values.
+    const match = currentQ.quickReplies?.find((r) => r.ar === raw || r.value === raw);
+    if (!match) {
+      toast.error("اختر أحد الخيارات المعروضة.");
+      return;
     }
+    commit(currentQ.field, match.value, match.ar);
   };
 
-  const stopListening = () => {
-    if (recognitionRef.current) {
-      try {
-        recognitionRef.current.stop();
-      } catch (e) {
-        console.error(e);
-      }
+  /* --- Voice input --- */
+  const startListening = () => {
+    if (typeof window === "undefined") return;
+    const w = window as unknown as {
+      SpeechRecognition?: SpeechRecognitionCtor;
+      webkitSpeechRecognition?: SpeechRecognitionCtor;
+    };
+    const SpeechRecognition = w.SpeechRecognition || w.webkitSpeechRecognition;
+
+    if (!SpeechRecognition) {
+      toast.error("ميزة الإملاء الصوتي غير مدعومة في متصفحك.");
+      return;
     }
-    setIsListening(false);
+
+    const rec = new SpeechRecognition();
+    rec.continuous = false;
+    rec.lang = "ar-SA";
+    rec.interimResults = false;
+    rec.onstart = () => setIsListening(true);
+    rec.onend = () => setIsListening(false);
+    rec.onerror = () => {
+      toast.error("حدث خطأ أثناء التعرف على الصوت.");
+      setIsListening(false);
+    };
+    rec.onresult = (event) => {
+      const transcript = event.results[0][0].transcript;
+      if (!transcript) return;
+      setInputValue((prev) =>
+        currentQ && NUMERIC_FIELDS.has(currentQ.field)
+          ? formatNumber(transcript)
+          : prev + transcript,
+      );
+    };
+
+    recognitionRef.current = rec;
+    rec.start();
   };
 
   const toggleListening = () => {
     if (isListening) {
-      stopListening();
+      recognitionRef.current?.stop();
+      setIsListening(false);
     } else {
       startListening();
     }
   };
 
-  useEffect(() => {
-    return () => {
-      if (recognitionRef.current) {
-        recognitionRef.current.stop();
-      }
-    };
-  }, []);
+  useEffect(() => () => recognitionRef.current?.stop(), []);
 
-  // Pre-select government sector by default
-  useEffect(() => {
-    if (currentQ?.id === "work" && !subAnswers["sector"]) {
-      setSubAnswers((prev) => ({ ...prev, sector: "حكومي" }));
-    }
-  }, [currentQuestion, currentQ, subAnswers]);
-
-  const toggleSama = () => {
-    const newState = !samaConnected;
-    setSamaConnected(newState);
-    setCurrentQuestion(0);
-    setInputValue("");
-    setSubAnswers({});
-    setWhyOpen(false);
-
-    if (newState) {
-      setAnswer("salary", "12000");
-      setAnswer("obligations", "1000");
-      setAnswer("work", "حكومي، سنتان");
-      const tempActive = questions.filter(q => !SAMA_QUESTIONS.includes(q.id));
-      setMessages([
-        {
-          type: "bot",
-          text: tempActive[0].text,
-          questionIndex: 0,
-        },
-      ]);
-    } else {
-      setAnswer("salary", "");
-      setAnswer("obligations", "");
-      setAnswer("work", "");
-      setMessages([
-        {
-          type: "bot",
-          text: questions[0].text,
-          questionIndex: 0,
-        },
-      ]);
-    }
-  };
-
-  // Hand off to AnalyzingOverlay, which runs the steps and advances to step 2.
-  // Keeping the timer here was the bug: this component unmounts the instant the
-  // overlay renders, so whoever waited here was waiting inside a dead component.
   const handleAnalyze = () => {
+    const input = completeInput(answers);
+    if (!input) {
+      toast.error("لم تكتمل البيانات بعد.");
+      return;
+    }
+
+    // Re-check every collected number against the backend's bounds. A value edited from the
+    // review screen (or left over from an earlier run) must not reach the API and come back
+    // as an opaque 400 — send the user to the offending question instead.
+    for (const [idx, q] of (questions ?? []).entries()) {
+      if (!NUMERIC_FIELDS.has(q.field)) continue;
+      const invalid = validate(q.field, input[q.field] as number);
+      if (invalid) {
+        toast.error(invalid);
+        setReviewMode(false);
+        setCurrentQuestion(idx);
+        setMessages((m) => [...m, { type: "bot", text: q.ar, questionIndex: idx }]);
+        return;
+      }
+    }
+
+    // AnalyzingOverlay owns the request itself — see its comment.
     setReviewMode(false);
     setIsAnalyzing(true);
   };
 
-  const summaryFields = [
-    { label: "الهدف", key: "goal" },
-    { label: "مبلغ التمويل", key: "amount", suffix: " ريال", isNum: true },
-    { label: "مدة السداد", key: "duration", suffix: " سنوات" },
-    { label: "الراتب الشهري", key: "salary", suffix: " ريال", isNum: true },
-    { label: "الدخل الإضافي", key: "extraIncome", suffix: " ريال", isNum: true, zeroLabel: "لا يوجد" },
-    { label: "الالتزامات الحالية", key: "obligations", suffix: " ريال", isNum: true, zeroLabel: "لا توجد" },
-    { label: "المصروفات الشهرية", key: "expenses", suffix: " ريال", isNum: true },
-    { label: "الحالة الأسرية", key: "familyStatus" },
-    { label: "المدخرات", key: "savings", suffix: " ريال", isNum: true, zeroLabel: "لا توجد مدخرات" },
-    { label: "العمل", key: "work" },
-  ];
-
-  const getDisplayValue = (field: typeof summaryFields[0]) => {
-    const val = answers[field.key];
-    if (!val) return "—";
-
-    const normalized = toAsciiDigits(val).trim();
-    const isBareNumber = /^[0-9][0-9,]*$/.test(normalized);
-
-    // Anything that isn't a plain number is already a human label — "لا يوجد",
-    // "3 سنوات", "شراء سيارة". Show it verbatim: coercing it gave NaN ("ليس رقمًا"),
-    // and appending the suffix gave "3 سنوات سنوات".
-    if (!isBareNumber) return val;
-
-    const num = Number(normalized.replace(/,/g, ""));
-    if (num === 0 && field.zeroLabel) return field.zeroLabel;
-    return num.toLocaleString("en-US") + (field.suffix || "");
+  const restart = () => {
+    setReviewMode(false);
+    setCurrentQuestion(0);
+    setMessages(questions ? [{ type: "bot", text: questions[0].ar, questionIndex: 0 }] : []);
   };
 
-  // Welcome screen
+  /* ------------------------------------------------------------------ */
+  /* Welcome / loading / error                                           */
+  /* ------------------------------------------------------------------ */
+
   if (!chatStarted) {
     return (
       <div className="flex-1 flex items-center justify-center px-4 sm:px-6 overflow-hidden">
@@ -349,407 +369,380 @@ export default function ConversationPage() {
           <div className="w-16 h-16 rounded-full bg-navy flex items-center justify-center mx-auto mb-6 shadow-sm">
             <Logo className="w-11 h-11 text-white" />
           </div>
-          <h1 className="text-2xl sm:text-3xl font-bold text-navy mb-4">
-            أهلًا، أنا سراة
-          </h1>
+          <h1 className="text-2xl sm:text-3xl font-bold text-navy mb-4">أهلًا، أنا سراة</h1>
           <p className="text-text-secondary text-sm sm:text-lg leading-relaxed mb-2 px-2">
-            سأطرح عليك مجموعة أسئلة قصيرة لفهم قرارك التمويلي، ثم أوضح لك كيف قد يؤثر في وضعك المالي خلال السنوات القادمة.
+            سأطرح عليك {totalQuestions} أسئلة قصيرة لفهم قرارك التمويلي، ثم أوضح لك كيف قد يؤثر في
+            وضعك المالي خلال السنوات القادمة.
           </p>
           <p className="text-text-secondary text-xs sm:text-sm leading-relaxed mb-8 px-2">
-            لن تحتاج إلى إنشاء حساب، ويمكنك مراجعة جميع بياناتك قبل بدء التحليل.
+            التحليل يُحسب على خادم سراة وفق قواعد مؤسسة النقد، ويُحفظ في حسابك.
           </p>
-          <button
-            onClick={handleStart}
-            className="bg-orange hover:bg-orange-hover text-white font-semibold px-8 py-3.5 rounded-full text-lg transition-colors min-h-[48px]"
-          >
-            ابدأ التحليل
-          </button>
+
+          {loadError ? (
+            <div role="alert" className="rounded-[20px] border border-danger/30 bg-danger-bg p-5">
+              <p className="text-sm font-semibold text-danger mb-3">{loadError}</p>
+              <button
+                onClick={() => window.location.reload()}
+                className="min-h-[44px] px-6 bg-orange hover:bg-orange-hover text-white text-sm font-semibold rounded-full transition-colors cursor-pointer"
+              >
+                إعادة المحاولة
+              </button>
+            </div>
+          ) : (
+            <button
+              onClick={handleStart}
+              disabled={!questions}
+              className="bg-orange hover:bg-orange-hover disabled:opacity-40 disabled:cursor-not-allowed text-white font-semibold px-8 py-3.5 rounded-full text-lg transition-colors min-h-[48px] cursor-pointer"
+            >
+              {questions ? "ابدأ التحليل" : "جارٍ التحميل…"}
+            </button>
+          )}
         </div>
       </div>
     );
   }
 
-
+  /* ------------------------------------------------------------------ */
+  /* Chat + review                                                       */
+  /* ------------------------------------------------------------------ */
 
   return (
-    <div 
+    <div
       ref={containerRef}
       onMouseMove={handleMouseMove}
-      // -mt cancels the navbar padding on <main> so the grid/background paints
-      // behind the notch and fills the corners beside it; pt puts the content back.
-      className="flex-1 min-h-0 flex items-center justify-center w-full relative overflow-hidden bg-[#faf8f5] animate-fade-in -mt-16 md:-mt-28 pb-4 sm:pb-6 pt-[5rem] md:pt-[8rem]"
+      className="flex-1 min-h-0 flex items-center justify-center w-full relative overflow-hidden bg-[#faf8f5] animate-fade-in -mt-[var(--nav-h)] pt-[calc(var(--nav-h)+12px)] pb-3"
     >
-      {/* Background Grid Pattern (faint static grid) */}
       <div className="absolute -inset-y-96 inset-x-0 z-0 opacity-[0.25] pointer-events-none">
         <GridPattern offsetX={gridOffsetX} offsetY={gridOffsetY} />
       </div>
-      
-      {/* Background Spotlight Reveal Grid */}
-      <motion.div 
+      <motion.div
         className="absolute -inset-y-96 inset-x-0 z-0 opacity-80 pointer-events-none"
         style={{ maskImage, WebkitMaskImage: maskImage }}
       >
         <GridPattern offsetX={gridOffsetX} offsetY={gridOffsetY} />
       </motion.div>
-
-      {/* Decorative Glow Orbs */}
       <div className="absolute inset-0 pointer-events-none z-0">
         <div className="absolute right-[-10%] top-[-10%] w-[35%] h-[35%] rounded-full bg-orange/15 blur-[120px]" />
         <div className="absolute left-[-10%] bottom-[-15%] w-[35%] h-[35%] rounded-full bg-navy/10 blur-[120px]" />
       </div>
 
       {reviewMode ? (
-        // Same shell as the chat: grey outer frame at the navbar's width, white panel inset inside it.
-        <div className="flex w-[92%] max-w-[820px] mt-8 md:mt-12 max-h-[calc(100%-2rem)] md:max-h-[calc(100%-3rem)] relative bg-slate-50/95 border border-border rounded-[32px] p-4 md:p-5 shadow-[0_25px_60px_rgba(8,47,62,0.15)] z-10 animate-fade-in-up mx-auto" dir="rtl">
-        <div className="flex-1 min-w-0 bg-white rounded-[24px] border border-border/85 shadow-[0_15px_40px_rgba(8,47,62,0.08)] p-5 sm:p-6 overflow-y-auto">
-          <div className="flex items-center gap-3 mb-5">
-            <div className="w-10 h-10 rounded-full bg-navy flex items-center justify-center shrink-0">
-              <Logo className="w-7 h-7 text-white" />
-            </div>
-            <div>
-              <p className="font-semibold text-navy">اكتملت المعلومات الأساسية</p>
-              <p className="text-sm text-text-secondary">راجع بياناتك قبل أن أبدأ التحليل.</p>
-            </div>
-          </div>
-
-          <div className="space-y-2">
-            {summaryFields.map((field) => (
-              <div
-                key={field.key}
-                className="flex items-center justify-between py-2.5 px-3.5 rounded-[20px] bg-warm-bg"
-              >
-                <span className="text-sm text-text-secondary">{field.label}</span>
-                <div className="flex items-center gap-2">
-                  <span className="font-semibold text-navy">
-                    {getDisplayValue(field)}
-                  </span>
-                  <button className="text-text-secondary hover:text-orange transition-colors p-1">
-                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                      <path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7" />
-                      <path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z" />
-                    </svg>
-                  </button>
-                </div>
+        <div className="flex w-[92%] max-w-[820px] max-h-full relative bg-slate-50/95 border border-border rounded-[32px] p-4 md:p-5 shadow-[0_25px_60px_rgba(8,47,62,0.15)] z-10 animate-fade-in-up mx-auto" dir="rtl">
+          <div className="flex-1 min-w-0 bg-white rounded-[24px] border border-border/85 shadow-[0_15px_40px_rgba(8,47,62,0.08)] p-5 sm:p-6 overflow-y-auto">
+            <div className="flex items-center gap-3 mb-5">
+              <div className="w-10 h-10 rounded-full bg-navy flex items-center justify-center shrink-0">
+                <Logo className="w-7 h-7 text-white" />
               </div>
-            ))}
-          </div>
-
-          <div className="flex flex-col sm:flex-row gap-3 mt-6">
-            <button
-              onClick={handleAnalyze}
-              className="bg-orange hover:bg-orange-hover text-white font-semibold px-6 py-3.5 rounded-full text-base transition-colors flex-1 min-h-[48px]"
-            >
-              تحليل قراري
-            </button>
-            <button
-              onClick={() => {
-                setReviewMode(false);
-                setCurrentQuestion(0);
-                setMessages([
-                  { type: "bot", text: questions[0].text, questionIndex: 0 },
-                ]);
-              }}
-              className="border border-border text-navy font-medium px-6 py-3.5 rounded-full text-base transition-colors hover:bg-warm-bg min-h-[48px]"
-            >
-              تعديل الإجابات
-            </button>
-          </div>
-        </div>
-        </div>
-      ) : (
-        <div className="flex flex-col md:flex-row items-stretch w-[92%] max-w-[1100px] h-[680px] mt-8 md:mt-12 max-h-[calc(100%-2rem)] md:max-h-[calc(100%-3rem)] relative bg-slate-50/95 border border-border rounded-[32px] p-4 md:p-5 gap-4 md:gap-5 shadow-[0_25px_60px_rgba(8,47,62,0.15)] z-10" dir="rtl">
-        
-        {/* SAMA Sidebar - Right Column */}
-        <aside className="w-full md:w-[280px] flex flex-col text-right justify-between shrink-0">
-          <div>
-            {/* Logo & title */}
-            <div className="flex items-center gap-3.5 mb-5 justify-start">
-              <img src="/sama.svg" className="w-[130px] h-auto object-contain shrink-0 mix-blend-multiply" alt="SAMA logo" />
-              <div className="border-r border-border/80 pr-3.5 py-0.5 text-right">
-                <h3 className="font-bold text-xs text-[#082F3E]">ساما (SAMA)</h3>
-                <p className="text-[9.5px] text-text-secondary leading-tight mt-0.5">البنك المركزي السعودي</p>
+              <div>
+                <p className="font-semibold text-navy">اكتملت المعلومات الأساسية</p>
+                <p className="text-sm text-text-secondary">راجع بياناتك قبل أن أبدأ التحليل.</p>
               </div>
             </div>
 
-            {/* Connection status — title sits at the start (right in RTL), badge at the end */}
-            <div className="bg-white border border-border/70 rounded-[20px] p-4 mb-4 shadow-[0_6px_20px_-8px_rgba(8,47,62,0.18)]">
-              <div className="flex items-center justify-between gap-2 mb-2.5">
-                <div className="flex items-center gap-2 min-w-0">
-                  <span className="w-7 h-7 rounded-full bg-navy/5 text-navy flex items-center justify-center shrink-0" aria-hidden="true">
-                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
-                      <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z" />
-                      <polyline points="9 12 11 14 15 10" />
-                    </svg>
-                  </span>
-                  <span className="text-xs font-bold text-navy truncate">حالة الربط</span>
-                </div>
-                <span className="inline-flex items-center gap-1.5 shrink-0 whitespace-nowrap text-[10px] font-bold px-2.5 py-1 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-600/15">
-                  <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />
-                  مكتب الربط نشط
-                </span>
-              </div>
-
-              <p className="text-[11px] text-text-secondary leading-relaxed pt-2.5 border-t border-border/60">
-                تم استيراد معلوماتك المالية رسمياً وقراءتها بنجاح عبر الربط المباشر الموحد (ساما).
-              </p>
-            </div>
-
-            {/* Connected Data Details list */}
             <div className="space-y-2">
-              <p className="text-[10px] font-bold text-text-secondary uppercase tracking-wider">البيانات المستوردة:</p>
-              
-              <div className="space-y-1.5">
-                {[
-                  { label: "الراتب الأساسي", value: "12,000 ر.س" },
-                  { label: "الالتزامات والأقساط", value: "1,000 ر.س" },
-                  { label: "قطاع العمل", value: "حكومي" },
-                  { label: "مدة الخدمة", value: "سنتان" },
-                ].map((item, idx) => (
-                  <div key={idx} className="flex items-center justify-between gap-2 p-2.5 px-4 rounded-[20px] text-xs bg-white/50 border border-border/40 text-navy">
-                    <span className="text-text-secondary truncate">{item.label}</span>
-                    <span className="font-semibold shrink-0" style={{ fontVariantNumeric: "tabular-nums" }}>
-                      {item.value}
+              {(questions ?? []).map((q, idx) => (
+                <div
+                  key={q.field}
+                  className="flex items-center justify-between py-2.5 px-3.5 rounded-[20px] bg-warm-bg"
+                >
+                  <span className="text-sm text-text-secondary">{q.ar}</span>
+                  <div className="flex items-center gap-2 shrink-0">
+                    <span className="font-semibold text-navy">
+                      {labelFor(q.field, answers[q.field])}
                     </span>
-                  </div>
-                ))}
-              </div>
-            </div>
-          </div>
-
-          <div className="mt-4 bg-emerald-500/10 border border-emerald-500/10 rounded-[20px] p-2.5 px-3.5 flex items-center gap-2 justify-end">
-            <span className="text-[10.5px] text-emerald-800 font-bold">تم اختصار 3 أسئلة مالية</span>
-            <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />
-          </div>
-        </aside>
-
-        {/* Chat Window - Left Side (nested inside SAMA container) */}
-        <div className="flex-1 flex flex-col min-w-0 bg-white rounded-[24px] border border-border/85 shadow-[0_15px_40px_rgba(8,47,62,0.08)] overflow-hidden">
-          {/* Header */}
-          <header className="flex items-center justify-between gap-4 border-b border-border/60 px-5 py-4 bg-white shrink-0">
-          <div className="flex items-center gap-3">
-            <div className="w-9 h-9 rounded-full bg-navy flex items-center justify-center shrink-0">
-              <Logo className="w-6 h-6 text-white" />
-            </div>
-            <div className="space-y-0.5 text-right">
-              <div className="flex items-center gap-2 font-bold text-sm text-navy">
-                سراة المساعد المالي
-              </div>
-              <div className="flex items-center gap-1.5 text-text-secondary text-xs">
-                <span className="inline-flex items-center gap-1 text-[10px] font-semibold text-emerald-600 bg-emerald-50 px-2 py-0.5 rounded-full">
-                  <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />
-                  مباشر الآن
-                </span>
-              </div>
-            </div>
-          </div>
-          <div className="flex flex-col items-end gap-1.5">
-            <span className="text-xs text-text-secondary font-medium">
-              السؤال {currentQuestion + 1} من {totalQuestions}
-            </span>
-            <div className="w-24 h-1 bg-border rounded-full overflow-hidden">
-              <div
-                className="h-full bg-navy rounded-full transition-all duration-500"
-                style={{ width: `${progress}%` }}
-              />
-            </div>
-          </div>
-        </header>
-
-        {/* Messages */}
-        <div className="flex-1 overflow-y-auto p-5 space-y-4 bg-warm-bg/20">
-          {messages.map((msg, i) => (
-            <div
-              key={i}
-              className={`flex ${msg.type === "user" ? "justify-start" : "justify-end"} animate-fade-in-up`}
-            >
-              {msg.type === "bot" ? (
-                <div className="flex items-start gap-3 max-w-[85%]">
-                  <div className="bg-white border border-border rounded-3xl px-5 py-4 shadow-sm text-right">
-                    <p className="text-navy leading-relaxed text-sm">{msg.text}</p>
-                    {msg.questionIndex !== undefined && (
-                      <>
-                        {activeQuestions[msg.questionIndex]?.helpText && (
-                          <p className="text-xs text-text-secondary mt-2 leading-relaxed">
-                            {activeQuestions[msg.questionIndex].helpText}
-                          </p>
-                        )}
-                        {activeQuestions[msg.questionIndex]?.examples && (
-                          <p className="text-xs text-text-secondary mt-2 bg-warm-bg/50 px-3 py-2 rounded-[20px] border border-border/40 font-medium">
-                            {activeQuestions[msg.questionIndex].examples}
-                          </p>
-                        )}
-                      </>
-                    )}
-                  </div>
-                  <div className="w-8 h-8 rounded-full bg-navy flex-shrink-0 flex items-center justify-center mt-1">
-                    <Logo className="w-5 h-5 text-white" />
-                  </div>
-                </div>
-              ) : (
-                <div className="bg-navy text-white rounded-3xl px-5 py-3 max-w-[75%] text-sm shadow-sm text-right">
-                  <p>{msg.text}</p>
-                </div>
-              )}
-            </div>
-          ))}
-          <div ref={messagesEndRef} />
-        </div>
-
-        {/* Input & suggestions area */}
-        {currentQ && (
-          <div className="bg-white border-t border-border/60 p-4 shrink-0 text-right">
-            {/* Why needed */}
-            {currentQ.whyNeeded && (
-              <div className="mb-3 px-1">
-                <button
-                  onClick={() => setWhyOpen(!whyOpen)}
-                  className="text-xs text-purple font-medium hover:underline flex items-center gap-1 cursor-pointer"
-                >
-                  <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                    <circle cx="12" cy="12" r="10" />
-                    <line x1="12" y1="16" x2="12" y2="12" />
-                    <line x1="12" y1="8" x2="12.01" y2="8" />
-                  </svg>
-                  لماذا نحتاج هذه المعلومة؟
-                </button>
-                {whyOpen && (
-                  <p className="text-xs text-text-secondary mt-1.5 bg-purple-light/60 border border-purple/10 rounded-[20px] px-4 py-2.5 leading-relaxed">
-                    {currentQ.whyNeeded}
-                  </p>
-                )}
-              </div>
-            )}
-
-            {/* Sub-questions (for work question) */}
-            {currentQ.subQuestions ? (
-              <div className="space-y-4">
-                {currentQ.subQuestions.map((sq) => {
-                  const isSector = sq.id === "sector";
-                  const isServiceYears = sq.id === "serviceYears";
-                  return (
-                    <div key={sq.id} className="flex flex-col">
-                      <p className="text-xs font-semibold text-navy mb-2">{sq.label}</p>
-                      <div className="flex flex-wrap gap-2">
-                        {sq.options.map((opt) => {
-                          const isOptDisabled = isSector && opt.value !== "حكومي";
-                          const isSelected = subAnswers[sq.id] === opt.value;
-                          return (
-                            <button
-                              key={opt.value}
-                              disabled={isOptDisabled}
-                              onClick={() => handleSubAnswer(sq.id, opt.value)}
-                              className={`px-4 py-2.5 rounded-full text-xs font-semibold transition-all duration-150 min-h-[40px] ${
-                                isOptDisabled
-                                  ? "bg-neutral-100 border border-neutral-200 text-neutral-400 opacity-50 cursor-not-allowed pointer-events-none"
-                                  : isSelected
-                                  ? "bg-navy text-white shadow-sm cursor-pointer"
-                                  : "bg-warm-bg border border-border/80 text-navy hover:border-navy/30 cursor-pointer"
-                              }`}
-                            >
-                              {opt.label}
-                            </button>
-                          );
-                        })}
-                      </div>
-                      
-                      {isServiceYears && (
-                        <input
-                          type="text"
-                          placeholder="أو اكتب مدة الخدمة هنا..."
-                          value={
-                            subAnswers["serviceYears"] &&
-                            !["سنتان", "أقل من 5 سنوات", "أقل من 10 سنوات", "أقل من 15 سنة"].includes(subAnswers["serviceYears"])
-                              ? subAnswers["serviceYears"]
-                              : ""
-                          }
-                          onChange={(e) => handleSubAnswer("serviceYears", e.target.value)}
-                          className="mt-3 w-full max-w-[280px] bg-warm-bg border border-border/80 rounded-full px-4 py-2.5 text-xs font-semibold text-navy placeholder:text-text-secondary/50 focus:outline-none focus:bg-white focus:border-navy/30 text-right transition-all"
-                        />
-                      )}
-                    </div>
-                  );
-                })}
-                <button
-                  onClick={() => handleSend()}
-                  disabled={currentQ.subQuestions.some((sq) => !subAnswers[sq.id])}
-                  className="w-full sm:w-auto bg-orange hover:bg-orange-hover disabled:opacity-40 disabled:cursor-not-allowed text-white font-semibold px-6 py-3 rounded-full text-sm transition-colors min-h-[44px] cursor-pointer"
-                >
-                  إرسال
-                </button>
-              </div>
-            ) : (
-              <>
-                {/* Suggested answers */}
-                {currentQ.options && currentQ.options.length > 0 && (
-                  <div className="flex gap-2 overflow-x-auto pb-2 mb-3 timeline-scroll" dir="rtl">
-                    {currentQ.options.map((opt) => (
-                      <button
-                        key={opt.label}
-                        onClick={() => handleOptionClick(opt.value, opt.label)}
-                        className="flex-shrink-0 px-4 py-2 rounded-full text-xs font-semibold bg-warm-bg border border-border/80 text-navy hover:border-navy/40 transition-colors min-h-[38px] whitespace-nowrap cursor-pointer"
-                      >
-                        {opt.label}
-                      </button>
-                    ))}
-                  </div>
-                )}
-
-                {/* Text input + send */}
-                <div className="flex gap-2 items-center">
-                  <button
-                    onClick={() => handleSend()}
-                    disabled={!inputValue.trim()}
-                    className="bg-orange hover:bg-orange-hover disabled:opacity-40 disabled:cursor-not-allowed text-white p-3.5 rounded-full transition-colors min-h-[52px] min-w-[52px] flex items-center justify-center cursor-pointer active:scale-95 shrink-0 shadow-sm"
-                  >
-                    {/* Mirrored, not rotated: in RTL the plane flies toward the start edge. */}
-                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" className="-scale-x-100" aria-hidden="true">
-                      <line x1="22" y1="2" x2="11" y2="13" />
-                      <polygon points="22 2 15 22 11 13 2 9 22 2" />
-                    </svg>
-                    <span className="sr-only">إرسال</span>
-                  </button>
-                  <div className="relative flex-1">
-                    <input
-                      ref={inputRef}
-                      type="text"
-                      value={inputValue}
-                      onChange={(e) => {
-                        if (currentQ.isNumericInput) {
-                          setInputValue(formatNumber(e.target.value));
-                        } else {
-                          setInputValue(e.target.value);
-                        }
-                      }}
-                      onKeyDown={(e) => e.key === "Enter" && handleSend()}
-                      placeholder="اكتب إجابتك هنا..."
-                      className="w-full bg-warm-bg border border-border/80 rounded-full ps-16 pe-6 py-4 text-base text-navy font-semibold placeholder:text-text-secondary/50 focus:outline-none focus:bg-white focus:border-navy/30 focus:ring-2 focus:ring-navy/5 min-h-[52px] text-right transition-all"
-                    />
                     <button
-                      type="button"
-                      onClick={toggleListening}
-                      className={`absolute start-3 top-1/2 -translate-y-1/2 p-2 rounded-full transition-all duration-200 cursor-pointer ${
-                        isListening
-                          ? "bg-red-500 text-white animate-pulse"
-                          : "text-text-secondary hover:text-navy hover:bg-warm-bg/80"
-                      }`}
-                      title={isListening ? "جاري الاستماع... اضغط للإيقاف" : "تحدث بالإملاء الصوتي"}
+                      onClick={() => {
+                        setReviewMode(false);
+                        setCurrentQuestion(idx);
+                        setMessages((m) => [...m, { type: "bot", text: q.ar, questionIndex: idx }]);
+                      }}
+                      aria-label={`تعديل ${q.ar}`}
+                      className="text-text-secondary hover:text-orange transition-colors p-1 cursor-pointer"
                     >
-                      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                        <path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z" />
-                        <path d="M19 10v1a7 7 0 0 1-14 0v-1" />
-                        <line x1="12" y1="19" x2="12" y2="22" />
+                      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                        <path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7" />
+                        <path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z" />
                       </svg>
                     </button>
                   </div>
                 </div>
-              </>
-            )}
+              ))}
+            </div>
+
+            <div className="flex flex-col sm:flex-row gap-3 mt-6">
+              <button
+                onClick={handleAnalyze}
+                className="bg-orange hover:bg-orange-hover text-white font-semibold px-6 py-3.5 rounded-full text-base transition-colors flex-1 min-h-[48px] cursor-pointer"
+              >
+                تحليل قراري
+              </button>
+              <button
+                onClick={restart}
+                className="border border-border text-navy font-medium px-6 py-3.5 rounded-full text-base transition-colors hover:bg-warm-bg min-h-[48px] cursor-pointer"
+              >
+                تعديل الإجابات
+              </button>
+            </div>
           </div>
-        )}
-      </div>
-      </div>
+        </div>
+      ) : (
+        // h-[680px] is the card's real size. (h-full collapses it: as a centered flex item, a
+        // percentage height has nothing definite to resolve against.) max-h-full keeps it inside
+        // the viewport on a short window.
+        <div className="flex flex-col md:flex-row items-stretch w-[92%] max-w-[1100px] h-[680px] max-h-full relative bg-slate-50/95 border border-border rounded-[32px] p-4 md:p-5 gap-4 md:gap-5 shadow-[0_25px_60px_rgba(8,47,62,0.15)] z-10" dir="rtl">
+          {/* Sidebar — your data as it is collected. Nothing here is invented. */}
+          <aside className="w-full md:w-[280px] flex flex-col text-right justify-between shrink-0">
+            <div>
+              <div className="flex items-center gap-3.5 mb-5 justify-start">
+                <img src="/sama.svg" className="w-[130px] h-auto object-contain shrink-0 mix-blend-multiply" alt="SAMA logo" />
+                <div className="border-r border-border/80 pr-3.5 py-0.5 text-right">
+                  <h3 className="font-bold text-xs text-navy">ساما (SAMA)</h3>
+                  <p className="text-[9.5px] text-text-secondary leading-tight mt-0.5">
+                    البنك المركزي السعودي
+                  </p>
+                </div>
+              </div>
+
+              <div className="bg-white border border-border/70 rounded-[20px] p-4 mb-4 shadow-[0_6px_20px_-8px_rgba(8,47,62,0.18)]">
+                <div className="flex items-center justify-between gap-2 mb-2.5">
+                  <div className="flex items-center gap-2 min-w-0">
+                    <span className="w-7 h-7 rounded-full bg-navy/5 text-navy flex items-center justify-center shrink-0" aria-hidden="true">
+                      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
+                        <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z" />
+                        <polyline points="9 12 11 14 15 10" />
+                      </svg>
+                    </span>
+                    <span className="text-xs font-bold text-navy truncate">حالة الربط</span>
+                  </div>
+                  <span
+                    className={`inline-flex items-center gap-1.5 shrink-0 whitespace-nowrap text-[10px] font-bold px-2.5 py-1 rounded-full border ${
+                      openBanking
+                        ? "bg-safe-bg text-safe border-safe/20"
+                        : "bg-warm-bg text-text-secondary border-border"
+                    }`}
+                  >
+                    <span className={`w-1.5 h-1.5 rounded-full ${openBanking ? "bg-safe animate-pulse" : "bg-text-secondary/50"}`} />
+                    {openBanking ? "الربط المباشر مفعّل" : "الربط المباشر غير مفعّل"}
+                  </span>
+                </div>
+
+                <p className="text-[11px] text-text-secondary leading-relaxed pt-2.5 border-t border-border/60">
+                  {openBanking
+                    ? "سيتم استيراد بياناتك المالية رسمياً عبر الربط المباشر الموحد (ساما)."
+                    : "الربط المباشر مع الجهات المالية غير مفعّل بعد، لذلك نعتمد على البيانات التي تدخلها بنفسك."}
+                </p>
+              </div>
+
+              <div className="space-y-2">
+                <p className="text-[10px] font-bold text-text-secondary uppercase tracking-wider">
+                  بياناتك حتى الآن:
+                </p>
+
+                <div className="space-y-1.5">
+                  {(questions ?? [])
+                    .filter((q) => answers[q.field] !== undefined)
+                    .map((q) => (
+                      <div
+                        key={q.field}
+                        className="flex items-center justify-between gap-2 p-2.5 px-4 rounded-[20px] text-xs bg-white/50 border border-border/40 text-navy"
+                      >
+                        <span className="text-text-secondary truncate">{shortLabel(q.field)}</span>
+                        <span className="font-semibold shrink-0" style={{ fontVariantNumeric: "tabular-nums" }}>
+                          {labelFor(q.field, answers[q.field])}
+                        </span>
+                      </div>
+                    ))}
+                  {REQUIRED_FIELDS.every((f) => answers[f] === undefined) && (
+                    <p className="text-[11px] text-text-secondary leading-relaxed">
+                      ستظهر إجاباتك هنا أولاً بأول.
+                    </p>
+                  )}
+                </div>
+              </div>
+            </div>
+
+            <div className="mt-4 bg-navy/5 border border-navy/10 rounded-[20px] p-2.5 px-3.5 flex items-center gap-2 justify-end">
+              <span className="text-[10.5px] text-navy font-bold" style={{ fontVariantNumeric: "tabular-nums" }}>
+                {Object.keys(answers).length} من {totalQuestions} مكتملة
+              </span>
+              <span className="w-1.5 h-1.5 rounded-full bg-navy animate-pulse" />
+            </div>
+          </aside>
+
+          {/* Chat */}
+          <div className="flex-1 flex flex-col min-w-0 bg-white rounded-[24px] border border-border/85 shadow-[0_15px_40px_rgba(8,47,62,0.08)] overflow-hidden">
+            <header className="flex items-center justify-between gap-4 border-b border-border/60 px-5 py-4 bg-white shrink-0">
+              <div className="flex items-center gap-3">
+                <div className="w-9 h-9 rounded-full bg-navy flex items-center justify-center shrink-0">
+                  <Logo className="w-6 h-6 text-white" />
+                </div>
+                <div className="space-y-0.5 text-right">
+                  <div className="flex items-center gap-2 font-bold text-sm text-navy">
+                    سراة المساعد المالي
+                  </div>
+                  <div className="flex items-center gap-1.5 text-text-secondary text-xs">
+                    <span className="inline-flex items-center gap-1 text-[10px] font-semibold text-safe bg-safe-bg px-2 py-0.5 rounded-full">
+                      <span className="w-1.5 h-1.5 rounded-full bg-safe animate-pulse" />
+                      مباشر الآن
+                    </span>
+                  </div>
+                </div>
+              </div>
+              <div className="flex flex-col items-end gap-1.5">
+                <span className="text-xs text-text-secondary font-medium" style={{ fontVariantNumeric: "tabular-nums" }}>
+                  السؤال {Math.min(currentQuestion + 1, totalQuestions)} من {totalQuestions}
+                </span>
+                <div className="w-24 h-1 bg-border rounded-full overflow-hidden">
+                  <div
+                    className="h-full bg-navy rounded-full transition-all duration-500"
+                    style={{ width: `${progress}%` }}
+                  />
+                </div>
+              </div>
+            </header>
+
+            <div className="flex-1 overflow-y-auto p-5 space-y-4 bg-warm-bg/20">
+              {messages.map((msg, i) => (
+                <div
+                  key={i}
+                  className={`flex gap-3 ${msg.type === "user" ? "justify-start" : "justify-end"}`}
+                >
+                  {msg.type === "bot" ? (
+                    <>
+                      <div className="max-w-[80%]">
+                        <div className="bg-white border border-border rounded-3xl px-5 py-4 shadow-sm text-right">
+                          <p className="text-navy font-semibold leading-relaxed">{msg.text}</p>
+                        </div>
+                      </div>
+                      <div className="w-8 h-8 rounded-full bg-navy shrink-0 flex items-center justify-center mt-1">
+                        <Logo className="w-5 h-5 text-white" />
+                      </div>
+                    </>
+                  ) : (
+                    <div className="bg-navy text-white rounded-3xl px-5 py-3 max-w-[75%] text-sm shadow-sm text-right">
+                      {msg.text}
+                    </div>
+                  )}
+                </div>
+              ))}
+              <div ref={messagesEndRef} />
+            </div>
+
+            {/* Answer area.
+                The input is ALWAYS visible — quick replies are shortcuts above it, not a
+                replacement for it, so the user can always see where to type and what is
+                accepted. Enum questions still only accept one of their options; typing a
+                label (or its value) works, and anything else is rejected with a message. */}
+            <div className="border-t border-border/60 p-4 bg-white shrink-0 space-y-3">
+              {currentQ?.quickReplies && (
+                <div className="flex flex-wrap gap-2 justify-end">
+                  {currentQ.quickReplies.map((opt) => {
+                    const chosen = answers[currentQ.field] === opt.value;
+                    return (
+                      <button
+                        key={opt.value}
+                        onClick={() => handleQuickReply(opt.value, opt.ar)}
+                        className={`px-4 py-2.5 rounded-full text-xs font-semibold min-h-[40px] border transition-colors cursor-pointer ${
+                          chosen
+                            ? "bg-navy text-white border-navy"
+                            : "bg-warm-bg border-border/80 text-navy hover:border-navy/40 hover:bg-white"
+                        }`}
+                      >
+                        {opt.ar}
+                      </button>
+                    );
+                  })}
+                </div>
+              )}
+
+              <div className="flex gap-2 items-center">
+                <button
+                  onClick={handleSend}
+                  disabled={!inputValue.trim()}
+                  aria-label="إرسال"
+                  className="bg-orange hover:bg-orange-hover disabled:opacity-40 disabled:cursor-not-allowed text-white p-3.5 rounded-full transition-colors min-h-[52px] min-w-[52px] flex items-center justify-center cursor-pointer active:scale-95 shrink-0 shadow-sm"
+                >
+                  <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" className="-scale-x-100" aria-hidden="true">
+                    <line x1="22" y1="2" x2="11" y2="13" />
+                    <polygon points="22 2 15 22 11 13 2 9 22 2" />
+                  </svg>
+                </button>
+
+                <div className="relative flex-1">
+                  <input
+                    ref={inputRef}
+                    type="text"
+                    inputMode={isNumericQ ? "numeric" : "text"}
+                    value={inputValue}
+                    onChange={(e) =>
+                      setInputValue(isNumericQ ? formatNumber(e.target.value) : e.target.value)
+                    }
+                    onKeyDown={(e) => e.key === "Enter" && handleSend()}
+                    placeholder={inputPlaceholder}
+                    aria-label={currentQ?.ar ?? "إجابتك"}
+                    className="w-full bg-warm-bg border border-border/80 rounded-full ps-16 pe-6 py-4 text-base text-navy font-semibold placeholder:text-text-secondary/50 focus:outline-none focus:bg-white focus:border-navy/30 focus:ring-2 focus:ring-navy/5 min-h-[52px] text-right transition-all"
+                  />
+                  <button
+                    type="button"
+                    onClick={toggleListening}
+                    aria-label="الإملاء الصوتي"
+                    className={`absolute start-3 top-1/2 -translate-y-1/2 p-2 rounded-full transition-all duration-200 cursor-pointer ${
+                      isListening
+                        ? "bg-danger text-white animate-pulse"
+                        : "text-text-secondary hover:text-navy hover:bg-warm-bg/80"
+                    }`}
+                  >
+                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                      <path d="M12 1a3 3 0 0 0-3 3v8a3 3 0 0 0 6 0V4a3 3 0 0 0-3-3z" />
+                      <path d="M19 10v2a7 7 0 0 1-14 0v-2" />
+                      <line x1="12" y1="19" x2="12" y2="23" />
+                    </svg>
+                  </button>
+                </div>
+              </div>
+
+              {/* What this field will accept — shown, not discovered by being rejected. */}
+              {inputHint && (
+                <p className="text-[11px] text-text-secondary text-right px-1" style={{ fontVariantNumeric: "tabular-nums" }}>
+                  {inputHint}
+                </p>
+              )}
+            </div>
+          </div>
+        </div>
       )}
     </div>
   );
 }
 
+/** Compact labels for the sidebar; the full question text is too long for a 280px column. */
+function shortLabel(field: keyof UserFinancialData): string {
+  const labels: Record<keyof UserFinancialData, string> = {
+    goal: "الهدف",
+    financingAmount: "مبلغ التمويل",
+    termYears: "مدة السداد",
+    grossSalary: "الراتب الشهري",
+    additionalIncome: "دخل إضافي",
+    existingCommitments: "الالتزامات",
+    monthlyExpenses: "المصروفات",
+    familyStatus: "الحالة الأسرية",
+    savings: "المدخرات",
+    employmentSector: "قطاع العمل",
+    tenureYears: "مدة الخدمة",
+  };
+  return labels[field];
+}
+
+/* Minimal typings for the Web Speech API, which TS does not ship. */
+interface SpeechRecognitionLike {
+  continuous: boolean;
+  lang: string;
+  interimResults: boolean;
+  onstart: () => void;
+  onend: () => void;
+  onerror: () => void;
+  onresult: (event: { results: Array<Array<{ transcript: string }>> }) => void;
+  start: () => void;
+  stop: () => void;
+}
+type SpeechRecognitionCtor = new () => SpeechRecognitionLike;

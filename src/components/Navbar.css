@@ -1,3 +1,20 @@
+/**
+ * The notch navbar's real height, published as a variable.
+ *
+ * It was being GUESSED in three places (main's padding, the chat's negative margin, the chat
+ * card's margin), and the guesses stacked into a large dead gap above the content. Height =
+ * 0.75rem padding × 2 + the tallest child (the 80px logo on md+, the 44px menu button below).
+ */
+:root {
+  --nav-h: 68px;
+}
+
+@media (min-width: 768px) {
+  :root {
+    --nav-h: 104px;
+  }
+}
+
 .navbar-notch {
   position: fixed;
   top: 0px; /* Align to optical bezel */

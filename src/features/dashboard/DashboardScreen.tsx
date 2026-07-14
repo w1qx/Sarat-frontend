@@ -69,7 +69,7 @@ export default function DashboardScreen() {
   }, []);
 
   return (
-    <div className="flex-1 w-full max-w-[1000px] mx-auto px-4 py-8 space-y-8">
+    <div className="flex-1 w-full max-w-[1000px] mx-auto px-4 py-6 space-y-6">
       {/* Header */}
       <header className="flex flex-col sm:flex-row sm:items-end sm:justify-between gap-4 animate-fade-in-up">
         <div>
@@ -113,7 +113,24 @@ export default function DashboardScreen() {
       ) : (
         <div className="space-y-8">
           <div className="animate-fade-in-up">
-            <HealthGauge indicator={data.indicator} />
+            {/* The indicator is derived from the user's latest analysis, so a brand-new
+                account genuinely has none — show that instead of inventing a score. */}
+            {data.indicator ? (
+              <HealthGauge indicator={data.indicator} />
+            ) : (
+              <section className="bg-white rounded-[15px] border border-dashed border-border p-8 text-center">
+                <p className="text-sm font-semibold text-navy mb-1">لا يوجد مؤشر بعد</p>
+                <p className="text-xs text-text-secondary leading-relaxed mb-4">
+                  مؤشر صحتك المالية يُحسب من آخر تحليل أجريته. ابدأ تحليلك الأول ليظهر هنا.
+                </p>
+                <Link
+                  href="/advisor"
+                  className="inline-flex items-center gap-2 min-h-[44px] px-5 bg-orange hover:bg-orange-hover text-white text-sm font-semibold rounded-full transition-colors"
+                >
+                  ابدأ تحليلاً جديداً
+                </Link>
+              </section>
+            )}
           </div>
           <div className="animate-fade-in-up anim-delay-1">
             <ApplicationsSection applications={data.applications} />

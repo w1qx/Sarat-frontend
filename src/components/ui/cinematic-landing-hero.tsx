@@ -438,7 +438,10 @@ export function CinematicHero({
   return (
     <div
       ref={containerRef}
-      className={cn("relative w-[100vw] h-screen overflow-hidden flex items-center justify-center bg-transparent text-foreground font-sans antialiased", className)}
+      // Above the navbar (z-1000) so the expanding card passes over it rather than
+      // under. pointer-events-none keeps the navbar clickable through this layer —
+      // the card and the CTA opt back in with pointer-events-auto.
+      className={cn("relative z-[1200] pointer-events-none w-[100vw] h-screen overflow-hidden flex items-center justify-center bg-transparent text-foreground font-sans antialiased", className)}
       style={{ perspective: "1500px" }}
       {...props}
     >

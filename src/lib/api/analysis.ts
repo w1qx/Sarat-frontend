@@ -1,35 +1,67 @@
-/**
- * Kicks off the data-retrieval + analysis run behind the /searching screen.
- *
- * The screen awaits this promise and only navigates once it resolves, so the
- * swap to a real request is a body change here — no change to the UI:
- *
- * TODO(backend): replace the mock with the real call:
- *
- *   const res = await fetch(`${process.env.NEXT_PUBLIC_API_URL}/analysis`, {
- *     method: "POST",
- *     credentials: "include",
- *   });
- *   if (!res.ok) throw new Error("analysis_failed");
- *   return (await res.json()) as AnalysisResult;   // from shared/types.ts
- *
- * The UI also enforces a minimum on-screen time (MIN_VISIBLE_MS in the screen),
- * so a fast backend response will not make the transition flash by.
- */
+"use client";
 
-/** How long the mock pretends the pipeline takes. */
-const MOCK_DURATION_MS = 3500;
+import type {
+  AnalysisResult,
+  RiskThresholds,
+  SamaRuleSet,
+  UserFinancialData,
+} from "@shared/types";
+import { request } from "./client";
 
-export interface AnalysisRunResult {
-  ok: boolean;
+/** One past analysis, replayed exactly as it was given (its own rule version and CPI). */
+export interface PersistedAnalysis {
+  id: string;
+  createdAt: string;
+  input: UserFinancialData;
+  result: AnalysisResult;
 }
 
-export async function runAnalysis(signal?: AbortSignal): Promise<AnalysisRunResult> {
-  return new Promise<AnalysisRunResult>((resolve, reject) => {
-    const timer = setTimeout(() => resolve({ ok: true }), MOCK_DURATION_MS);
-    signal?.addEventListener("abort", () => {
-      clearTimeout(timer);
-      reject(new DOMException("aborted", "AbortError"));
-    });
+export interface AnalysisRun {
+  analysisId: string;
+  result: AnalysisResult;
+  /** Non-blocking flags, e.g. `unstable_income` when tenure < 1 year. */
+  warnings: string[];
+}
+
+/**
+ * Run the analysis. Everything the analysis page renders — the installment, the DBR, the
+ * scenarios, the safer option — comes from this one response. The frontend computes none of it.
+ *
+ * `apr` is the annual profit rate the installment is amortized at, as a fraction (0.049 = 4.9%).
+ * Omit it and the engine uses its indicative rate and says so (`provenance.aprIsIndicative`);
+ * pass one once the user holds a real offer, and the whole analysis is recomputed on it.
+ */
+export function runAnalysis(
+  input: UserFinancialData,
+  apr?: number,
+  signal?: AbortSignal,
+): Promise<AnalysisRun> {
+  return request<AnalysisRun>("/analysis", {
+    method: "POST",
+    body: apr === undefined ? { input } : { input, apr },
+    auth: true,
+    signal,
   });
+}
+
+/** Account history, newest first. */
+export function listAnalyses(signal?: AbortSignal): Promise<PersistedAnalysis[]> {
+  return request<{ analyses: PersistedAnalysis[] }>("/analysis", { auth: true, signal }).then(
+    (r) => r.analyses,
+  );
+}
+
+/** NB: this route returns the analysis unwrapped, unlike the list route. */
+export function getAnalysis(id: string, signal?: AbortSignal): Promise<PersistedAnalysis> {
+  return request<PersistedAnalysis>(`/analysis/${id}`, { auth: true, signal });
+}
+
+/**
+ * The SAMA rules in force — public, unauthenticated. The 33.33% deduction cap the UI draws its
+ * red line at is regulation, so it is read from here rather than hardcoded in a component.
+ */
+export function getRules(
+  signal?: AbortSignal,
+): Promise<{ rules: SamaRuleSet; thresholds: RiskThresholds }> {
+  return request<{ rules: SamaRuleSet; thresholds: RiskThresholds }>("/analysis/rules", { signal });
 }

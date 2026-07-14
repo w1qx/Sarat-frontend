@@ -4,7 +4,9 @@ import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Logo } from "@/components/ui/logo";
 import { useConsentStore } from "@/store/useConsentStore";
-import { runAnalysis } from "@/lib/api/analysis";
+import { getRules } from "@/lib/api/analysis";
+import { getQuestions } from "@/lib/api/chat";
+import { getProfile } from "@/lib/api/auth";
 import AnimatedStepList, { type Step } from "./AnimatedStepList";
 
 /** Where the journey continues once the run finishes. */
@@ -12,10 +14,16 @@ const NEXT_ROUTE = "/advisor";
 /** Keep the screen up long enough to read, even if the backend answers instantly. */
 const MIN_VISIBLE_MS = 3400;
 
+/**
+ * A real preflight, not a progress bar over nothing. Each step is an actual request:
+ * the session is verified, the SAMA rules in force are fetched, and the question set is
+ * loaded — so by the time the advisor opens, everything it renders is already server-truth.
+ * (There is no open-banking import to "fetch from authorized entities": that flag is off.)
+ */
 const STEPS = [
-  { id: "verify", label: "نتحقق من بياناتك" },
-  { id: "fetch", label: "نجلب المعلومات من الجهات المخوّلة" },
-  { id: "prepare", label: "نجهّز تحليلك" },
+  { id: "verify", label: "نتحقق من جلستك" },
+  { id: "rules", label: "نحمّل قواعد مؤسسة النقد السارية" },
+  { id: "prepare", label: "نجهّز أسئلة التحليل" },
 ] as const;
 
 const STEP_INTERVAL_MS = MIN_VISIBLE_MS / STEPS.length;
@@ -103,7 +111,12 @@ export default function SearchingScreen() {
     const controller = new AbortController();
     const minVisible = new Promise((resolve) => setTimeout(resolve, MIN_VISIBLE_MS));
 
-    Promise.all([runAnalysis(controller.signal), minVisible])
+    Promise.all([
+      getProfile(controller.signal),
+      getRules(controller.signal),
+      getQuestions(controller.signal),
+      minVisible,
+    ])
       .then(() => {
         if (cancelled) return;
         setActiveStep(STEPS.length);
@@ -141,7 +154,7 @@ export default function SearchingScreen() {
       </div>
 
       <h1 className="mt-9 text-xl sm:text-2xl font-bold text-navy animate-fade-in-up anim-delay-1">
-        جارٍ سحب وتحليل بياناتك...
+        جارٍ تجهيز تحليلك...
       </h1>
       <p className="mt-2 text-sm text-text-secondary animate-fade-in-up anim-delay-2">
         لا تغلق هذه الصفحة — تستغرق العملية بضع ثوانٍ.
@@ -152,9 +165,9 @@ export default function SearchingScreen() {
 
       {failed && (
         <div role="alert" className="mt-6 rounded-2xl border border-danger/30 bg-danger-bg/60 p-5">
-          <p className="text-sm font-semibold text-danger mb-1">تعذّر إكمال سحب البيانات</p>
+          <p className="text-sm font-semibold text-danger mb-1">تعذّر تجهيز التحليل</p>
           <p className="text-xs text-text-secondary leading-relaxed mb-4">
-            قد يكون الاتصال بالجهات المخوّلة غير متاح حالياً. يمكنك المحاولة مرة أخرى.
+            قد يكون الخادم غير متاح حالياً، أو انتهت جلستك. يمكنك المحاولة مرة أخرى.
           </p>
           <button
             onClick={retry}

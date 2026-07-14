@@ -81,25 +81,43 @@ export const GridPattern = ({
 
 
 /**
- * Full-bleed backdrop: drifting grid + the two glow orbs.
- * Drop it inside a `relative` container; it paints behind the content (z-0).
+ * Full-bleed backdrop: the Sarat grid + two glow orbs. Paints behind the
+ * content (z-0) of whatever `relative` container it sits in.
+ *
+ * Perf, on a page that scrolls:
+ *  - `animated` drives a per-frame drift of the SVG pattern. That repaints a
+ *    full-page pattern 60×/sec and fights the scroll — leave it on only for
+ *    fixed-height screens like the chat. Off, the grid is painted once.
+ *  - the layers are `fixed`, so they stay viewport-sized instead of growing to
+ *    the full scroll height, and don't repaint as the page moves.
+ *  - translateZ(0) promotes them to their own compositor layer, which keeps the
+ *    two 120px blurs (expensive to rasterise) off the scroll's critical path.
  */
-export function PageBackdrop() {
+export function PageBackdrop({ animated = true }: { animated?: boolean }) {
   const gridOffsetX = useMotionValue(0);
   const gridOffsetY = useMotionValue(0);
 
   useAnimationFrame(() => {
+    if (!animated) return;
     gridOffsetX.set((gridOffsetX.get() + 0.5) % 40);
     gridOffsetY.set((gridOffsetY.get() + 0.5) % 40);
   });
 
   return (
     <>
-      <div className="absolute inset-0 z-0 opacity-[0.25] pointer-events-none" aria-hidden="true">
+      <div
+        className="fixed inset-0 z-0 opacity-[0.25] pointer-events-none"
+        style={{ transform: "translateZ(0)" }}
+        aria-hidden="true"
+      >
         <GridPattern offsetX={gridOffsetX} offsetY={gridOffsetY} />
       </div>
 
-      <div className="absolute inset-0 pointer-events-none z-0" aria-hidden="true">
+      <div
+        className="fixed inset-0 pointer-events-none z-0"
+        style={{ transform: "translateZ(0)" }}
+        aria-hidden="true"
+      >
         <div className="absolute right-[-10%] top-[-5%] w-[35%] h-[35%] rounded-full bg-orange/15 blur-[120px]" />
         <div className="absolute left-[-10%] bottom-[-10%] w-[35%] h-[35%] rounded-full bg-navy/10 blur-[120px]" />
       </div>

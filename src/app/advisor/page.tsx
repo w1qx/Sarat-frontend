@@ -8,6 +8,7 @@ import AnalysisPage from "@/components/AnalysisPage";
 import OffersPage from "@/components/OffersPage";
 import AnalyzingOverlay from "@/components/AnalyzingOverlay";
 import { OpticalBezel } from "@/components/ui/optical-bezel";
+import RequireAuth from "@/components/RequireAuth";
 
 export default function AdvisorPage() {
   const { currentStep, isAnalyzing } = useAppStore();
@@ -18,16 +19,18 @@ export default function AdvisorPage() {
       <Navbar />
       {/* The notch navbar is ~104px tall on md+ (80px logo + padding), not 64px —
           reserve its real height or the page header renders behind it. */}
-      <main className="flex-1 flex flex-col pt-16 md:pt-28">
-        {isAnalyzing ? (
-          <AnalyzingOverlay />
-        ) : currentStep === 1 ? (
-          <ConversationPage />
-        ) : currentStep === 2 ? (
-          <AnalysisPage />
-        ) : (
-          <OffersPage />
-        )}
+      <main className="flex-1 flex flex-col pt-[var(--nav-h)]">
+        <RequireAuth>
+          {isAnalyzing ? (
+            <AnalyzingOverlay />
+          ) : currentStep === 1 ? (
+            <ConversationPage />
+          ) : currentStep === 2 ? (
+            <AnalysisPage />
+          ) : (
+            <OffersPage />
+          )}
+        </RequireAuth>
       </main>
     </div>
   );

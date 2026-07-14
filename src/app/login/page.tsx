@@ -2,8 +2,6 @@
 
 import "../tamweel.css";
 import { LoginPage } from "@/components/ui/login.jsx";
-import { signInWithGoogle } from "@/lib/firebase";
-import { toast } from "@/lib/toast";
 import { useRouter } from "next/navigation";
 import { OpticalBezel } from "@/components/ui/optical-bezel";
 

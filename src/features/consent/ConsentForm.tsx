@@ -4,7 +4,6 @@ import { useState, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
 import { Logo } from "@/components/ui/logo";
 import { bothConsentsGiven, useConsentStore } from "@/store/useConsentStore";
-import { submitConsent } from "@/lib/api/consent";
 import TermsModal from "./TermsModal";
 
 /** Where the journey continues once consent is captured. */
@@ -84,18 +83,18 @@ export default function ConsentForm() {
 
   const canContinue = bothConsentsGiven(consent);
 
-  const handleContinue = async () => {
+  const handleContinue = () => {
     if (!canContinue || submitting) return;
     setSubmitting(true);
     setError(null);
     try {
-      // Stamps consentedAt (ISO) and stores the full ConsentState in Zustand.
-      const confirmed = confirmConsent();
-      // TODO(backend): this becomes the real POST /consent — see lib/api/consent.ts
-      await submitConsent(confirmed);
+      // There is no POST /consent: the backend takes PDPL consent on the first
+      // /auth/otp/verify (signing up IS consenting), and records `pdplConsentAt` on the
+      // user. So this screen records the decision and the login step transmits it.
+      confirmConsent();
       router.push(NEXT_ROUTE);
     } catch {
-      setError("تعذّر حفظ موافقتك. تحقّق من اتصالك وحاول مرة أخرى.");
+      setError("تعذّر حفظ موافقتك. حاول مرة أخرى.");
       setSubmitting(false);
     }
   };

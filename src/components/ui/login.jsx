@@ -1,4 +1,6 @@
 import React, { useState, useEffect } from 'react';
+import { requestOtp, verifyOtp } from "@/lib/api/auth";
+import { ApiError } from "@/lib/api/client";
 import { ArrowRight, KeyRound, X, Smartphone, CheckCircle } from 'lucide-react';
 import { Logo } from './logo';
 import { Input } from './input';
@@ -15,6 +17,7 @@ export const LoginPage = ({
   const [email, setEmail] = useState('');
   const [otp, setOtp] = useState(['', '', '', '', '', '']);
   const [loading, setLoading] = useState(false);
+  const [pdplConsent, setPdplConsent] = useState(false);
 
   // Nafath Modal States
   const [showNafathModal, setShowNafathModal] = useState(false);
@@ -72,33 +75,65 @@ export const LoginPage = ({
     return () => clearInterval(timer);
   }, [showNafathModal, nafathStep, countdown]);
 
-  const handleSendOtp = (e) => {
+  const handleSendOtp = async (e) => {
     e.preventDefault();
     if (!email) {
       toast.error("خطأ", "الرجاء إدخال البريد الإلكتروني");
       return;
     }
     setLoading(true);
-    setTimeout(() => {
-      setLoading(false);
+    try {
+      // Real request: the backend mails (or, in dev, prints) a 6-digit code valid for 10 minutes.
+      const { expiresInSeconds } = await requestOtp(email.trim().toLowerCase());
       setStep('otp');
-      toast.success("تم إرسال الرمز", "تم إرسال رمز تحقق مكون من 6 أرقام إلى بريدك الإلكتروني");
-    }, 1000);
+      toast.success(
+        "تم إرسال الرمز",
+        `تم إرسال رمز تحقق إلى بريدك، وهو صالح لمدة ${Math.round(expiresInSeconds / 60)} دقائق`,
+      );
+    } catch (err) {
+      const msg =
+        err instanceof ApiError
+          ? err.code === 'rate_limited'
+            ? "حاولت كثيراً. انتظر قليلاً ثم أعد المحاولة."
+            : err.message
+          : "تعذّر الاتصال بالخادم.";
+      toast.error("تعذّر إرسال الرمز", msg);
+    } finally {
+      setLoading(false);
+    }
   };
 
-  const handleVerifyOtp = (e) => {
+  const handleVerifyOtp = async (e) => {
     e.preventDefault();
     const otpCode = otp.join('');
     if (otpCode.length < 6) {
       toast.error("خطأ", "الرجاء إدخال رمز التحقق كاملاً");
       return;
     }
+    if (!pdplConsent) {
+      toast.error("الموافقة مطلوبة", "يجب الموافقة على معالجة بياناتك وفق نظام حماية البيانات (PDPL).");
+      return;
+    }
     setLoading(true);
-    setTimeout(() => {
-      setLoading(false);
-      toast.success("تم تسجيل الدخول", "مرحباً بك مجدداً!");
+    try {
+      // Verifying IS the signup: there is no separate register endpoint, which is why the
+      // PDPL consent has to ride along on the first-ever verify.
+      const { profile } = await verifyOtp(email.trim().toLowerCase(), otpCode, pdplConsent);
+      toast.success("تم تسجيل الدخول", `مرحباً بك، ${profile.email}`);
       onLoginSuccess?.();
-    }, 1200);
+    } catch (err) {
+      const msg =
+        err instanceof ApiError
+          ? {
+              otp_invalid: "الرمز غير صحيح.",
+              otp_expired: "انتهت صلاحية الرمز. اطلب رمزاً جديداً.",
+              otp_too_many_attempts: "تجاوزت عدد المحاولات. اطلب رمزاً جديداً.",
+            }[err.code] ?? err.message
+          : "تعذّر الاتصال بالخادم.";
+      toast.error("تعذّر التحقق", msg);
+    } finally {
+      setLoading(false);
+    }
   };
 
   const openNafathModal = () => {
@@ -312,10 +347,23 @@ export const LoginPage = ({
                   ))}
                 </div>
 
+                <label className="flex items-start gap-2.5 text-right cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={pdplConsent}
+                    onChange={(e) => setPdplConsent(e.target.checked)}
+                    className="mt-0.5 w-4 h-4 shrink-0 accent-[#111] cursor-pointer"
+                  />
+                  <span className="text-xs leading-relaxed text-neutral-600">
+                    أوافق على معالجة بياناتي المالية وتخزينها لأغراض التحليل، وفق نظام حماية
+                    البيانات الشخصية (PDPL).
+                  </span>
+                </label>
+
                 <button
                   type="submit"
-                  disabled={loading}
-                  className="animate-element animate-delay-400 w-full h-[60px] mt-2 text-lg font-bold transition-all duration-300 hover:scale-[1.02] hover:shadow-lg active:scale-[0.98] cursor-pointer flex items-center justify-center"
+                  disabled={loading || !pdplConsent}
+                  className="animate-element animate-delay-400 w-full h-[60px] text-lg font-bold transition-all duration-300 hover:scale-[1.02] hover:shadow-lg active:scale-[0.98] cursor-pointer flex items-center justify-center disabled:opacity-40 disabled:cursor-not-allowed disabled:hover:scale-100"
                   style={{
                     background: '#111',
                     color: '#F5EFEB',
@@ -329,8 +377,16 @@ export const LoginPage = ({
                 <div className="text-center mt-2">
                   <button
                     type="button"
-                    onClick={() => {
-                      toast.success("تم إعادة إرسال الرمز", "تحقق من بريدك الإلكتروني");
+                    onClick={async () => {
+                      try {
+                        await requestOtp(email.trim().toLowerCase());
+                        toast.success("تم إعادة إرسال الرمز", "تحقق من بريدك الإلكتروني");
+                      } catch (err) {
+                        toast.error(
+                          "تعذّر إعادة الإرسال",
+                          err instanceof ApiError ? err.message : "تعذّر الاتصال بالخادم.",
+                        );
+                      }
                     }}
                     className="text-sm font-semibold underline text-neutral-600 hover:text-black"
                   >

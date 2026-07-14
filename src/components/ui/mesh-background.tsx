@@ -22,11 +22,13 @@ export function MeshBackground() {
         </defs>
       </svg>
 
+      {/* The base tint is a CSS background, not a `backgroundColor` prop: MeshGradient forwards
+          unknown props straight onto its DOM node, which React rejects with a console error. */}
       <MeshGradient
         className="absolute inset-0 w-full h-full"
+        style={{ backgroundColor: "#F5EFEB" }}
         colors={["#F5EFEB", "#FFFFFF", "#F1B497", "#EAD8D0", "#F5EFEB"]}
         speed={0.15}
-        {...({ backgroundColor: "#F5EFEB" } as any)}
       />
       
       {/* Overlay to subtly soften the mesh grid */}

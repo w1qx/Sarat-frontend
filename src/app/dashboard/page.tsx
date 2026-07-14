@@ -4,6 +4,7 @@ import Navbar from "@/components/Navbar";
 import DashboardScreen from "@/features/dashboard/DashboardScreen";
 import { OpticalBezel } from "@/components/ui/optical-bezel";
 import { PageBackdrop } from "@/components/ui/page-backdrop";
+import RequireAuth from "@/components/RequireAuth";
 
 export const metadata: Metadata = {
   title: "لوحتك المالية | سُراة",
@@ -16,11 +17,14 @@ export default function DashboardPage() {
       <OpticalBezel />
       <Navbar />
       {/* Same reservation as the advisor pages: the notch navbar is ~104px on md+. */}
-      <main className="flex-1 flex flex-col pt-16 md:pt-28">
+      <main className="flex-1 flex flex-col pt-[var(--nav-h)]">
         <div className="flex-1 w-full relative bg-[#faf8f5]">
-          <PageBackdrop />
+          {/* Static: the dashboard scrolls, and a per-frame backdrop stutters it. */}
+          <PageBackdrop animated={false} />
           <div className="relative z-10 flex-1 flex flex-col">
-            <DashboardScreen />
+            <RequireAuth>
+              <DashboardScreen />
+            </RequireAuth>
           </div>
         </div>
       </main>

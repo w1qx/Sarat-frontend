@@ -7,6 +7,7 @@ import { getFeatureFlags } from "@/lib/api/feature-flags";
 import { ApiError } from "@/lib/api/client";
 import { toast } from "@/lib/toast";
 import { Logo } from "@/components/ui/logo";
+import DataSourceBadge from "@/components/DataSourceBadge";
 import { GridPattern } from "@/components/ui/page-backdrop";
 import type { UserFinancialData } from "@shared/types";
 import {
@@ -15,6 +16,18 @@ import {
   useMotionTemplate,
   useAnimationFrame,
 } from "framer-motion";
+
+/** The greeting is revealed one word at a time — words, not letters: Arabic letters are joined. */
+const GREETING_WORDS = ["أهلًا،", "أنا", "سراة"];
+
+/**
+ * How long سراة's greeting stays on screen before it dissolves into the first question. The last
+ * line finishes arriving at ~1.7s (780ms delay + 950ms rise), so this leaves the settled screen
+ * roughly a second to be read.
+ */
+const FLASH_HOLD_MS = 2900;
+/** Must match the `.flash-stage` transition in globals.css. */
+const FLASH_FADE_MS = 620;
 
 /* ------------------------------------------------------------------ */
 /* Value handling                                                      */
@@ -78,6 +91,12 @@ function formatNumber(val: string | number): string {
 /** Fields measured in years read badly with a ريال suffix. */
 const YEAR_FIELDS = new Set<keyof UserFinancialData>(["termYears", "tenureYears"]);
 
+/**
+ * The two figures SIMAH can verify. While SIMAH is off these are self-declared ("مُدخل يدوياً");
+ * when the flag is on they will be replaced by the bureau's verified numbers at analysis time.
+ */
+const SOURCE_TRACKED = new Set<keyof UserFinancialData>(["grossSalary", "existingCommitments"]);
+
 interface ChatMessage {
   type: "bot" | "user";
   text: string;
@@ -130,12 +149,23 @@ export default function ConversationPage() {
   const [questions, setQuestions] = useState<ScopedQuestion[] | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [openBanking, setOpenBanking] = useState(false);
+  /** SIMAH credit verification — gated by the `simah_credit` flag, off by default. */
+  const [simahEnabled, setSimahEnabled] = useState(false);
 
   useEffect(() => {
     const controller = new AbortController();
 
     getQuestions(controller.signal)
-      .then(setQuestions)
+      .then((qs) => {
+        setQuestions(qs);
+        // No welcome gate here anymore — the greeting and the "ابدأ التحليل" button live on
+        // /consent, so the chat opens itself on the first question as soon as it can.
+        // `chatStarted` is read fresh: a user who navigates back mid-flow must not be restarted.
+        if (qs.length > 0 && !useAppStore.getState().chatStarted) {
+          setChatStarted(true);
+          setMessages([{ type: "bot", text: qs[0].ar, questionIndex: 0 }]);
+        }
+      })
       .catch((e: unknown) => {
         if (e instanceof DOMException && e.name === "AbortError") return;
         setLoadError(
@@ -143,14 +173,36 @@ export default function ConversationPage() {
         );
       });
 
-    // The SAMA / open-banking import is a backend capability, not a UI toggle: if the flag is
-    // off there is nothing to import, and we must not pretend otherwise.
+    // Data connections are backend capabilities, not UI toggles: if a flag is off there is
+    // nothing to import, and we must not pretend otherwise. One fetch drives both indicators.
     getFeatureFlags(controller.signal)
-      .then((flags) => setOpenBanking(flags.find((f) => f.key === "open_banking")?.enabled ?? false))
-      .catch(() => setOpenBanking(false));
+      .then((flags) => {
+        setOpenBanking(flags.find((f) => f.key === "open_banking")?.enabled ?? false);
+        setSimahEnabled(flags.find((f) => f.key === "simah_credit")?.enabled ?? false);
+      })
+      .catch(() => {
+        setOpenBanking(false);
+        setSimahEnabled(false);
+      });
 
     return () => controller.abort();
+  }, [setChatStarted]);
+
+  /* --- The greeting flash: fade in, hold, dissolve into the first question. --- */
+  const [flashPhase, setFlashPhase] = useState<"in" | "out" | "done">("in");
+
+  useEffect(() => {
+    const fadeOut = setTimeout(() => setFlashPhase("out"), FLASH_HOLD_MS);
+    const finish = setTimeout(() => setFlashPhase("done"), FLASH_HOLD_MS + FLASH_FADE_MS);
+    return () => {
+      clearTimeout(fadeOut);
+      clearTimeout(finish);
+    };
   }, []);
+
+  // The flash holds past its timer if the questions haven't landed yet: there is nothing to
+  // dissolve into until the chat has its first message.
+  const showFlash = flashPhase !== "done" || !chatStarted;
 
   const totalQuestions = questions?.length ?? REQUIRED_FIELDS.length;
   const currentQ = questions?.[currentQuestion];
@@ -216,11 +268,6 @@ export default function ConversationPage() {
     if (chatStarted && !reviewMode) inputRef.current?.focus();
   }, [currentQuestion, chatStarted, reviewMode]);
 
-  const handleStart = () => {
-    if (!questions || questions.length === 0) return;
-    setChatStarted(true);
-    setMessages([{ type: "bot", text: questions[0].ar, questionIndex: 0 }]);
-  };
 
   /** Commits one typed answer and advances, or flips to review when the last field is in. */
   const commit = (field: keyof UserFinancialData, value: string | number, display: string) => {
@@ -359,44 +406,58 @@ export default function ConversationPage() {
   };
 
   /* ------------------------------------------------------------------ */
-  /* Welcome / loading / error                                           */
+  /* Error / greeting flash                                              */
   /* ------------------------------------------------------------------ */
 
-  if (!chatStarted) {
+  if (loadError) {
     return (
       <div className="flex-1 flex items-center justify-center px-4 sm:px-6 overflow-hidden">
-        <div className="w-full max-w-lg text-center animate-fade-in-up">
-          <div className="w-16 h-16 rounded-full bg-navy flex items-center justify-center mx-auto mb-6 shadow-sm">
+        <div role="alert" className="w-full max-w-lg text-center rounded-[20px] border border-danger/30 bg-danger-bg p-5 animate-fade-in-up">
+          <p className="text-sm font-semibold text-danger mb-3">{loadError}</p>
+          <button
+            onClick={() => window.location.reload()}
+            className="min-h-[44px] px-6 bg-orange hover:bg-orange-hover text-white text-sm font-semibold rounded-full transition-colors cursor-pointer"
+          >
+            إعادة المحاولة
+          </button>
+        </div>
+      </div>
+    );
+  }
+
+  // The greeting is a flash, not a gate: it fades in, holds, then dissolves into the first
+  // question on its own. It also covers the questions request — if that outruns the timer, the
+  // greeting simply stays up (rather than blinking to a spinner) until the chat is ready.
+  if (showFlash) {
+    return (
+      <div
+        className={`flex-1 flex items-center justify-center px-4 sm:px-6 overflow-hidden flash-stage ${
+          flashPhase === "out" && chatStarted ? "flash-stage--out" : ""
+        }`}
+        aria-live="polite"
+      >
+        <div className="w-full max-w-lg text-center">
+          <div className="w-16 h-16 rounded-full bg-navy flex items-center justify-center mx-auto mb-6 shadow-sm flash-seal">
             <Logo className="w-11 h-11 text-white" />
           </div>
-          <h1 className="text-2xl sm:text-3xl font-bold text-navy mb-4">أهلًا، أنا سراة</h1>
-          <p className="text-text-secondary text-sm sm:text-lg leading-relaxed mb-2 px-2">
+          <h1 className="text-2xl sm:text-3xl font-bold text-navy mb-4 flex flex-wrap justify-center gap-x-2.5 gap-y-1">
+            {GREETING_WORDS.map((word, i) => (
+              <span
+                key={word}
+                className="flash-word"
+                style={{ animationDelay: `${160 + i * 140}ms` }}
+              >
+                {word}
+              </span>
+            ))}
+          </h1>
+          <p className="text-text-secondary text-sm sm:text-lg leading-relaxed mb-2 px-2 flash-line flash-delay-2">
             سأطرح عليك {totalQuestions} أسئلة قصيرة لفهم قرارك التمويلي، ثم أوضح لك كيف قد يؤثر في
             وضعك المالي خلال السنوات القادمة.
           </p>
-          <p className="text-text-secondary text-xs sm:text-sm leading-relaxed mb-8 px-2">
+          <p className="text-text-secondary text-xs sm:text-sm leading-relaxed px-2 flash-line flash-delay-3">
             التحليل يُحسب على خادم سراة وفق قواعد مؤسسة النقد، ويُحفظ في حسابك.
           </p>
-
-          {loadError ? (
-            <div role="alert" className="rounded-[20px] border border-danger/30 bg-danger-bg p-5">
-              <p className="text-sm font-semibold text-danger mb-3">{loadError}</p>
-              <button
-                onClick={() => window.location.reload()}
-                className="min-h-[44px] px-6 bg-orange hover:bg-orange-hover text-white text-sm font-semibold rounded-full transition-colors cursor-pointer"
-              >
-                إعادة المحاولة
-              </button>
-            </div>
-          ) : (
-            <button
-              onClick={handleStart}
-              disabled={!questions}
-              className="bg-orange hover:bg-orange-hover disabled:opacity-40 disabled:cursor-not-allowed text-white font-semibold px-8 py-3.5 rounded-full text-lg transition-colors min-h-[48px] cursor-pointer"
-            >
-              {questions ? "ابدأ التحليل" : "جارٍ التحميل…"}
-            </button>
-          )}
         </div>
       </div>
     );
@@ -489,9 +550,9 @@ export default function ConversationPage() {
         // h-[680px] is the card's real size. (h-full collapses it: as a centered flex item, a
         // percentage height has nothing definite to resolve against.) max-h-full keeps it inside
         // the viewport on a short window.
-        <div className="flex flex-col md:flex-row items-stretch w-[92%] max-w-[1100px] h-[680px] max-h-full relative bg-slate-50/95 border border-border rounded-[32px] p-4 md:p-5 gap-4 md:gap-5 shadow-[0_25px_60px_rgba(8,47,62,0.15)] z-10" dir="rtl">
+        <div className="flex flex-col md:flex-row items-stretch w-[92%] max-w-[1100px] h-[680px] max-h-full relative bg-slate-50/95 border border-border rounded-[32px] p-4 md:p-5 gap-4 md:gap-5 shadow-[0_25px_60px_rgba(8,47,62,0.15)] z-10 animate-chat-in" dir="rtl">
           {/* Sidebar — your data as it is collected. Nothing here is invented. */}
-          <aside className="w-full md:w-[280px] flex flex-col text-right justify-between shrink-0">
+          <aside className="w-full md:w-[280px] flex flex-col text-right justify-between shrink-0 animate-chat-panel chat-panel-delay-1">
             <div>
               <div className="flex items-center gap-3.5 mb-5 justify-start">
                 <img src="/sama.svg" className="w-[130px] h-auto object-contain shrink-0 mix-blend-multiply" alt="SAMA logo" />
@@ -533,6 +594,52 @@ export default function ConversationPage() {
                 </p>
               </div>
 
+              {/* SIMAH credit verification — built and wired, gated behind `simah_credit`.
+                  Visible but disabled ("قريباً") until SAMA licensing + SIMAH membership land;
+                  the same flag flips it live. Never faked. */}
+              <div className="bg-white border border-border/70 rounded-[20px] p-4 mb-4 shadow-[0_6px_20px_-8px_rgba(8,47,62,0.18)]">
+                <div className="flex items-center justify-between gap-2 mb-2">
+                  <div className="flex items-center gap-2 min-w-0">
+                    <span className="w-7 h-7 rounded-full bg-navy/5 text-navy flex items-center justify-center shrink-0" aria-hidden="true">
+                      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round">
+                        <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z" />
+                        <polyline points="9 12 11 14 15 10" />
+                      </svg>
+                    </span>
+                    <span className="text-xs font-bold text-navy truncate">توثيق سمة الائتماني</span>
+                  </div>
+                  <span
+                    className={`inline-flex items-center gap-1.5 shrink-0 whitespace-nowrap text-[10px] font-bold px-2.5 py-1 rounded-full border ${
+                      simahEnabled
+                        ? "bg-safe-bg text-safe border-safe/25"
+                        : "bg-purple-light/50 text-purple border-purple/25"
+                    }`}
+                  >
+                    <span className={`w-1.5 h-1.5 rounded-full ${simahEnabled ? "bg-safe animate-pulse" : "bg-purple/70"}`} />
+                    {simahEnabled ? "مفعّل" : "قريباً"}
+                  </span>
+                </div>
+
+                <p className="text-[11px] text-text-secondary leading-relaxed pt-2.5 border-t border-border/60">
+                  {simahEnabled
+                    ? "سنجلب راتبك والتزاماتك موثّقة من سمة بدلاً من الإدخال اليدوي."
+                    : "سيتيح ربط سمة توثيق راتبك والتزاماتك تلقائياً. الميزة مبنية وجاهزة، وتُفعَّل عند اكتمال الترخيص."}
+                </p>
+
+                <button
+                  type="button"
+                  disabled={!simahEnabled}
+                  aria-disabled={!simahEnabled}
+                  className={`mt-3 w-full min-h-[40px] rounded-full text-xs font-bold border transition-colors ${
+                    simahEnabled
+                      ? "bg-navy text-white border-navy hover:bg-navy/90 cursor-pointer"
+                      : "bg-warm-bg text-text-secondary border-border opacity-60 cursor-not-allowed"
+                  }`}
+                >
+                  {simahEnabled ? "متصل بسمة" : "ربط سمة (قريباً)"}
+                </button>
+              </div>
+
               <div className="space-y-2">
                 <p className="text-[10px] font-bold text-text-secondary uppercase tracking-wider">
                   بياناتك حتى الآن:
@@ -544,12 +651,22 @@ export default function ConversationPage() {
                     .map((q) => (
                       <div
                         key={q.field}
-                        className="flex items-center justify-between gap-2 p-2.5 px-4 rounded-[20px] text-xs bg-white/50 border border-border/40 text-navy"
+                        className="p-2.5 px-4 rounded-[20px] text-xs bg-white/50 border border-border/40 text-navy"
                       >
-                        <span className="text-text-secondary truncate">{shortLabel(q.field)}</span>
-                        <span className="font-semibold shrink-0" style={{ fontVariantNumeric: "tabular-nums" }}>
-                          {labelFor(q.field, answers[q.field])}
-                        </span>
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="text-text-secondary truncate">{shortLabel(q.field)}</span>
+                          <span className="font-semibold shrink-0" style={{ fontVariantNumeric: "tabular-nums" }}>
+                            {labelFor(q.field, answers[q.field])}
+                          </span>
+                        </div>
+                        {/* Source indicator for the two SIMAH-verifiable figures.
+                            TODO: once a per-field provenance endpoint exists, read the source
+                            from the backend instead of deriving it from the `simah_credit` flag. */}
+                        {SOURCE_TRACKED.has(q.field) && (
+                          <div className="mt-1.5 flex justify-end">
+                            <DataSourceBadge source={simahEnabled ? "simah" : "manual"} />
+                          </div>
+                        )}
                       </div>
                     ))}
                   {REQUIRED_FIELDS.every((f) => answers[f] === undefined) && (
@@ -570,7 +687,7 @@ export default function ConversationPage() {
           </aside>
 
           {/* Chat */}
-          <div className="flex-1 flex flex-col min-w-0 bg-white rounded-[24px] border border-border/85 shadow-[0_15px_40px_rgba(8,47,62,0.08)] overflow-hidden">
+          <div className="flex-1 flex flex-col min-w-0 bg-white rounded-[24px] border border-border/85 shadow-[0_15px_40px_rgba(8,47,62,0.08)] overflow-hidden animate-chat-panel chat-panel-delay-2">
             <header className="flex items-center justify-between gap-4 border-b border-border/60 px-5 py-4 bg-white shrink-0">
               <div className="flex items-center gap-3">
                 <div className="w-9 h-9 rounded-full bg-navy flex items-center justify-center shrink-0">
@@ -605,7 +722,9 @@ export default function ConversationPage() {
               {messages.map((msg, i) => (
                 <div
                   key={i}
-                  className={`flex gap-3 ${msg.type === "user" ? "justify-start" : "justify-end"}`}
+                  className={`flex gap-3 animate-bubble-in ${i === 0 ? "bubble-delay-first" : ""} ${
+                    msg.type === "user" ? "justify-start" : "justify-end"
+                  }`}
                 >
                   {msg.type === "bot" ? (
                     <>

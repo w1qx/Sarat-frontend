@@ -24,6 +24,11 @@ interface AppState {
   chatStarted: boolean;
   reviewMode: boolean;
   sortBy: string;
+  /**
+   * Bumped by `resetAll`. The advisor keys the conversation on it, so "بدء تحليل جديد" remounts
+   * the chat and drops its local message list — the store alone can't clear that.
+   */
+  runId: number;
 
   setStep: (step: 1 | 2 | 3) => void;
   setCurrentQuestion: (q: number) => void;
@@ -47,6 +52,7 @@ const INITIAL = {
   chatStarted: false,
   reviewMode: false,
   sortBy: "compatibility",
+  runId: 0,
 };
 
 export const useAppStore = create<AppState>((set) => ({
@@ -61,7 +67,7 @@ export const useAppStore = create<AppState>((set) => ({
   setChatStarted: (v) => set({ chatStarted: v }),
   setReviewMode: (v) => set({ reviewMode: v }),
   setSortBy: (v) => set({ sortBy: v }),
-  resetAll: () => set({ ...INITIAL }),
+  resetAll: () => set((state) => ({ ...INITIAL, runId: state.runId + 1 })),
 }));
 
 /** The 11 fields the backend requires before an analysis can run. */

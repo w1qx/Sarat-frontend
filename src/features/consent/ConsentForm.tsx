@@ -2,12 +2,15 @@
 
 import { useState, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
-import { Logo } from "@/components/ui/logo";
+import { REQUIRED_FIELDS } from "@/store/useAppStore";
 import { bothConsentsGiven, useConsentStore } from "@/store/useConsentStore";
 import TermsModal from "./TermsModal";
 
 /** Where the journey continues once consent is captured. */
 const NEXT_ROUTE = "/searching";
+
+/** Same count the advisor's questions carry — the backend requires all of them. */
+const TOTAL_QUESTIONS = REQUIRED_FIELDS.length;
 
 interface ConsentCheckboxProps {
   id: string;
@@ -101,15 +104,16 @@ export default function ConsentForm() {
 
   return (
     <div className="w-full max-w-[640px] mx-auto px-4 py-10 sm:py-14">
-      {/* Header */}
+      {/* Header. No logo here: the navbar above already carries it, and سُراة's greeting
+          flashes on the advisor screen just before the first question. */}
       <header className="text-center animate-fade-in-up">
-        <span className="inline-flex items-center justify-center mb-6">
-          <Logo className="w-24 h-auto text-navy" />
-          <span className="sr-only">سُراة</span>
+        <span className="inline-flex items-center gap-2 mb-5 px-3 py-1 rounded-full bg-purple-light/60 text-purple text-xs font-bold">
+          الخطوة 1 من 4 · إقرارك
         </span>
         <h1 className="text-2xl sm:text-3xl font-bold text-navy mb-3">قبل أن نبدأ</h1>
         <p className="text-text-secondary leading-relaxed max-w-lg mx-auto">
-          لتحليل وضعك المالي بدقة، تحتاج سُراة إلى موافقتك.
+          سأطرح عليك {TOTAL_QUESTIONS} أسئلة قصيرة لفهم قرارك التمويلي — ولتحليل وضعك المالي بدقة،
+          تحتاج سُراة إلى موافقتك أولاً.
         </p>
       </header>
 
@@ -179,7 +183,7 @@ export default function ConsentForm() {
             تم منح الموافقتين — يمكنك المتابعة.
           </>
         ) : (
-          "يلزم تحديد الموافقتين معاً لتفعيل زر المتابعة."
+          "يلزم تحديد الموافقتين معاً لبدء التحليل."
         )}
       </p>
 
@@ -208,7 +212,7 @@ export default function ConsentForm() {
             جارٍ الحفظ…
           </>
         ) : (
-          "متابعة"
+          "ابدأ التحليل"
         )}
       </button>
 

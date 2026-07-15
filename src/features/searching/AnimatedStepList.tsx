@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 
-export type StepStatus = "pending" | "running" | "done";
+export type StepStatus = "pending" | "running" | "done" | "skipped";
 
 export interface Step {
   id: string;
@@ -79,6 +79,16 @@ function PendingIcon() {
   );
 }
 
+/** A clock — the step exists and is built, but is not active yet ("قريباً"). */
+function SkippedIcon() {
+  return (
+    <svg width="18" height="18" viewBox="0 0 16 16" aria-hidden="true">
+      <circle cx="8" cy="8" r="6.5" fill="none" stroke="var(--color-purple)" strokeWidth="1.4" opacity="0.7" />
+      <path d="M8 4.5V8l2.2 1.3" stroke="var(--color-purple)" strokeWidth="1.4" fill="none" strokeLinecap="round" strokeLinejoin="round" opacity="0.7" />
+    </svg>
+  );
+}
+
 /* ------------------------------------------------------------------ */
 /* List                                                                */
 /* ------------------------------------------------------------------ */
@@ -87,6 +97,7 @@ const STATUS_TEXT: Record<StepStatus, string | null> = {
   done: "تم",
   running: "جارٍ",
   pending: "بالانتظار",
+  skipped: "قريباً",
 };
 
 export default function AnimatedStepList({ steps, className = "" }: AnimatedStepListProps) {
@@ -105,6 +116,7 @@ export default function AnimatedStepList({ steps, className = "" }: AnimatedStep
   const iconFor = (status: StepStatus) => {
     if (status === "done") return <DoneIcon />;
     if (status === "running") return <SyncingIcon activeDashIndex={activeDashIndex} />;
+    if (status === "skipped") return <SkippedIcon />;
     return <PendingIcon />;
   };
 
@@ -147,6 +159,8 @@ export default function AnimatedStepList({ steps, className = "" }: AnimatedStep
                 ? "border-border bg-white"
                 : step.status === "running"
                 ? "border-purple/40 bg-white"
+                : step.status === "skipped"
+                ? "border-purple/25 bg-purple-light/25"
                 : "border-border/60 bg-white/50"
             }`}
             // A single settle-pulse the moment a step lands on "done".
@@ -195,7 +209,9 @@ export default function AnimatedStepList({ steps, className = "" }: AnimatedStep
 
                 <span
                   className={`truncate text-sm font-semibold ${
-                    step.status === "pending" ? "text-text-secondary" : "text-navy"
+                    step.status === "pending" || step.status === "skipped"
+                      ? "text-text-secondary"
+                      : "text-navy"
                   }`}
                 >
                   {step.title}
@@ -215,6 +231,8 @@ export default function AnimatedStepList({ steps, className = "" }: AnimatedStep
                         ? "text-safe"
                         : step.status === "running"
                         ? "text-purple"
+                        : step.status === "skipped"
+                        ? "text-purple/80"
                         : "text-text-secondary/70"
                     }`}
                   >

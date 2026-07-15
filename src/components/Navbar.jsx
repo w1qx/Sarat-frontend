@@ -9,12 +9,30 @@ import { useAppStore } from '@/store/useAppStore';
 
 import { Logo } from './ui/logo';
 
+/**
+ * The advisor journey as the user sees it. The store only counts the three steps that live on
+ * /advisor, so the consent screen is step 1 here and the store's step 1..3 maps to 2..4.
+ */
+const FLOW_STEPS = [
+  { num: 1, label: 'إقرارك' },
+  { num: 2, label: 'بياناتك' },
+  { num: 3, label: 'تحليل القرار' },
+  { num: 4, label: 'العروض المناسبة' },
+];
+
 const Navbar = () => {
   const [isScrolled, setIsScrolled] = useState(false);
   const [isMobileOpen, setIsMobileOpen] = useState(false);
   const pathname = usePathname();
+  const isConsent = pathname === '/consent';
+  const isSearching = pathname === '/searching';
   const isAdvisor = pathname === '/advisor';
+  const isFlow = isConsent || isSearching || isAdvisor;
   const { currentStep, resetAll } = useAppStore();
+
+  // /searching is the data pull that opens step 2 — it belongs to بياناتك, same as the questions.
+  const activeStep = isConsent ? 1 : isSearching ? 2 : currentStep + 1;
+  const activeLabel = FLOW_STEPS[activeStep - 1]?.label ?? '';
 
   useEffect(() => {
     const handleScroll = () => {
@@ -45,28 +63,25 @@ const Navbar = () => {
         </Link>
 
         {/* Dynamic Navigation Content */}
-        {isAdvisor ? (
+        {isFlow ? (
           <>
-            {/* Steps - Desktop */}
-            <nav className="hidden md:flex navbar-notch__nav">
-              <ul className="nav-list flex items-center gap-1">
-                {[
-                  { num: 1, label: "بياناتك" },
-                  { num: 2, label: "تحليل القرار" },
-                  { num: 3, label: "العروض المناسبة" },
-                ].map((step, i, arr) => (
+            {/* Steps - Desktop. Not `.nav-list`: that class is display:none below 1024px,
+                and these steps carry their own breakpoint. */}
+            <nav className="hidden lg:flex navbar-notch__nav">
+              <ul className="flex items-center gap-1 list-none m-0 p-0">
+                {FLOW_STEPS.map((step, i, arr) => (
                   <li key={step.num} className="flex items-center">
                     <div className="flex items-center gap-2">
                       <span
                         className={`w-7 h-7 rounded-full flex items-center justify-center text-sm font-semibold transition-colors ${
-                          currentStep === step.num
+                          activeStep === step.num
                             ? "bg-navy text-white animate-pulse"
-                            : currentStep > step.num
+                            : activeStep > step.num
                             ? "bg-emerald-100 text-emerald-700"
                             : "bg-border text-text-secondary"
                         }`}
                       >
-                        {currentStep > step.num ? (
+                        {activeStep > step.num ? (
                           <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round">
                             <polyline points="20 6 9 17 4 12" />
                           </svg>
@@ -76,7 +91,7 @@ const Navbar = () => {
                       </span>
                       <span
                         className={`text-sm whitespace-nowrap ${
-                          currentStep === step.num
+                          activeStep === step.num
                             ? "font-bold text-navy"
                             : "text-text-secondary"
                         }`}
@@ -85,7 +100,7 @@ const Navbar = () => {
                       </span>
                     </div>
                     {i < arr.length - 1 && (
-                      <div className="w-8 h-px bg-border/60 mx-2" />
+                      <div className="w-6 h-px bg-border/60 mx-2" />
                     )}
                   </li>
                 ))}
@@ -93,8 +108,9 @@ const Navbar = () => {
             </nav>
 
             {/* Steps - Mobile */}
-            <div className="md:hidden text-sm text-text-secondary font-medium">
-              الخطوة {currentStep} من 3
+            <div className="lg:hidden text-sm text-text-secondary font-medium whitespace-nowrap">
+              الخطوة {activeStep} من {FLOW_STEPS.length}
+              <span className="hidden sm:inline"> · {activeLabel}</span>
             </div>
           </>
         ) : (
@@ -125,13 +141,18 @@ const Navbar = () => {
             >
               بدء تحليل جديد
             </button>
+          ) : isFlow ? (
+            /* Nothing to reset before the questions start — the way out is back to the homepage. */
+            <Link href="/" className="navbar-notch__cta text-xs sm:text-sm whitespace-nowrap">
+              الرئيسية
+            </Link>
           ) : (
             <Link href="/login" className="navbar-notch__cta" onClick={() => setIsMobileOpen(false)}>
               ابدأ الآن
             </Link>
           )}
 
-          {!isAdvisor && (
+          {!isFlow && (
             <button
               className="menu-toggle-notch"
               onClick={() => setIsMobileOpen(!isMobileOpen)}

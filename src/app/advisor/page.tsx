@@ -11,7 +11,7 @@ import { OpticalBezel } from "@/components/ui/optical-bezel";
 import RequireAuth from "@/components/RequireAuth";
 
 export default function AdvisorPage() {
-  const { currentStep, isAnalyzing } = useAppStore();
+  const { currentStep, isAnalyzing, runId } = useAppStore();
 
   return (
     <div className="tamweel-theme min-h-screen relative flex flex-col overflow-x-hidden !bg-[#faf8f5]">
@@ -24,7 +24,8 @@ export default function AdvisorPage() {
           {isAnalyzing ? (
             <AnalyzingOverlay />
           ) : currentStep === 1 ? (
-            <ConversationPage />
+            /* Keyed on runId: "بدء تحليل جديد" must clear the chat's own message list. */
+            <ConversationPage key={runId} />
           ) : currentStep === 2 ? (
             <AnalysisPage />
           ) : (

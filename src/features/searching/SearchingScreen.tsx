@@ -7,7 +7,8 @@ import { useConsentStore } from "@/store/useConsentStore";
 import { getRules } from "@/lib/api/analysis";
 import { getQuestions } from "@/lib/api/chat";
 import { getProfile } from "@/lib/api/auth";
-import AnimatedStepList, { type Step } from "./AnimatedStepList";
+import { getFeatureFlags } from "@/lib/api/feature-flags";
+import AnimatedStepList, { type Step, type StepStatus } from "./AnimatedStepList";
 
 /** Where the journey continues once the run finishes. */
 const NEXT_ROUTE = "/advisor";
@@ -15,15 +16,19 @@ const NEXT_ROUTE = "/advisor";
 const MIN_VISIBLE_MS = 3400;
 
 /**
- * A real preflight, not a progress bar over nothing. Each step is an actual request:
- * the session is verified, the SAMA rules in force are fetched, and the question set is
- * loaded — so by the time the advisor opens, everything it renders is already server-truth.
- * (There is no open-banking import to "fetch from authorized entities": that flag is off.)
+ * A real preflight, not a progress bar over nothing. Each step maps to actual server truth:
+ * the session is verified, the SAMA rules in force are fetched, and the question set is loaded —
+ * so by the time the advisor opens, everything it renders is already server-truth.
+ *
+ * The SIMAH step is the honest exception: pulling a credit report requires SAMA licensing and
+ * SIMAH membership, so while the `simah_credit` flag is off it renders as "قريباً" — visible and
+ * built, but never faked as done. Flip the flag and it becomes a real step like the others.
  */
 const STEPS = [
-  { id: "verify", label: "نتحقق من جلستك" },
-  { id: "rules", label: "نحمّل قواعد مؤسسة النقد السارية" },
-  { id: "prepare", label: "نجهّز أسئلة التحليل" },
+  { id: "verify", label: "نتحقق من بياناتك" },
+  { id: "simah", label: "نجلب تقريرك الائتماني من سمة" },
+  { id: "match", label: "نطابق مع أنظمة الإقراض المسؤول" },
+  { id: "prepare", label: "نجهّز تحليلك" },
 ] as const;
 
 const STEP_INTERVAL_MS = MIN_VISIBLE_MS / STEPS.length;
@@ -78,8 +83,19 @@ export default function SearchingScreen() {
   const consent = useConsentStore((s) => s.consent);
   const [activeStep, setActiveStep] = useState(0);
   const [failed, setFailed] = useState(false);
+  /** Whether the SIMAH pull is live — drives the "قريباً" vs. real step. Off by default. */
+  const [simahEnabled, setSimahEnabled] = useState(false);
   /** Bumped by "retry" to re-run the effects below. */
   const [attempt, setAttempt] = useState(0);
+
+  // One source of truth for whether SIMAH is active: the same flag the backend gates it on.
+  useEffect(() => {
+    const controller = new AbortController();
+    getFeatureFlags(controller.signal)
+      .then((flags) => setSimahEnabled(flags.find((f) => f.key === "simah_credit")?.enabled ?? false))
+      .catch(() => setSimahEnabled(false));
+    return () => controller.abort();
+  }, []);
 
   // Nobody reaches the analysis without consent — send them back to give it.
   useEffect(() => {
@@ -140,12 +156,15 @@ export default function SearchingScreen() {
   };
 
   // activeStep drives the whole list: everything before it is done, the step
-  // itself is running, everything after is still pending.
-  const stepModel: Step[] = STEPS.map((step, i) => ({
-    id: step.id,
-    title: step.label,
-    status: i < activeStep ? "done" : i === activeStep ? "running" : "pending",
-  }));
+  // itself is running, everything after is still pending. The SIMAH step is the
+  // exception — while its flag is off it is "skipped" ("قريباً"), never faked as done.
+  const stepModel: Step[] = STEPS.map((step, i) => {
+    if (step.id === "simah" && !simahEnabled) {
+      return { id: step.id, title: step.label, status: "skipped" };
+    }
+    const status: StepStatus = i < activeStep ? "done" : i === activeStep ? "running" : "pending";
+    return { id: step.id, title: step.label, status };
+  });
 
   return (
     <div className="w-full max-w-[520px] mx-auto px-4 py-14 sm:py-20 text-center">

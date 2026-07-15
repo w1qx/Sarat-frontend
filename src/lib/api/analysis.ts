@@ -19,6 +19,11 @@ export interface PersistedAnalysis {
 export interface AnalysisRun {
   analysisId: string;
   result: AnalysisResult;
+  /**
+   * The effective figures the engine ran on — verified when SIMAH was applied, manual otherwise.
+   * The composition views read this so they always agree with the DBR the engine computed.
+   */
+  input: UserFinancialData;
   /** Non-blocking flags, e.g. `unstable_income` when tenure < 1 year. */
   warnings: string[];
 }

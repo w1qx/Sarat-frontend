@@ -120,6 +120,100 @@ body {
   animation: stepIn 0.3s cubic-bezier(0.16, 1, 0.3, 1) both;
 }
 
+/* --- سراة's greeting flash: the seal settles, the lines rise into focus, the stage lifts away.
+   Everything is opacity/transform/filter only, so it stays off the layout path. Note there is no
+   letter-spacing in the text keyframes: animating it pulls Arabic letters out of their joins. --- */
+
+/* The seal lands first — from slightly small and soft, into place. */
+@keyframes flashSealIn {
+  from { opacity: 0; transform: scale(0.82); filter: blur(4px); }
+  to { opacity: 1; transform: scale(1); filter: blur(0); }
+}
+.flash-seal {
+  animation: flashSealIn 0.85s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+/* The greeting itself is revealed word by word. Words, never letters: splitting Arabic into
+   per-letter spans breaks the cursive joins and the word falls apart. */
+@keyframes flashWordIn {
+  from { opacity: 0; transform: translateY(20px) scale(0.92); filter: blur(10px); }
+  55% { filter: blur(0); }
+  to { opacity: 1; transform: translateY(0) scale(1); filter: blur(0); }
+}
+.flash-word {
+  display: inline-block;
+  animation: flashWordIn 0.8s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+/* Each line rises and sharpens, as if coming into focus. */
+@keyframes flashLineIn {
+  from { opacity: 0; transform: translateY(16px); filter: blur(8px); }
+  60% { filter: blur(0); }
+  to { opacity: 1; transform: translateY(0); filter: blur(0); }
+}
+.flash-line {
+  animation: flashLineIn 0.95s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+/* The lines follow the greeting's last word (which lands at ~440ms + 800ms). */
+.flash-delay-2 { animation-delay: 620ms; }
+.flash-delay-3 { animation-delay: 780ms; }
+
+/* Exit: the whole stage lifts and softens away — a dissolve, not a cut. */
+.flash-stage {
+  transition:
+    opacity 620ms cubic-bezier(0.4, 0, 0.2, 1),
+    transform 620ms cubic-bezier(0.4, 0, 0.2, 1),
+    filter 620ms cubic-bezier(0.4, 0, 0.2, 1);
+}
+.flash-stage--out {
+  opacity: 0;
+  transform: translateY(-14px) scale(0.97);
+  filter: blur(6px);
+}
+
+/* --- The chat arrives as the greeting lifts away: the card rises into the space it left, then
+   its two panels settle, then the bubbles land. Transform/opacity only — no blur on the card:
+   it's a large subtree wrapping the animated grid, and blurring it would force a repaint per
+   frame. --- */
+@keyframes chatCardIn {
+  from { opacity: 0; transform: translateY(28px) scale(0.97); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
+}
+.animate-chat-in {
+  animation: chatCardIn 0.7s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+@keyframes chatPanelIn {
+  from { opacity: 0; transform: translateY(12px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+.animate-chat-panel {
+  animation: chatPanelIn 0.6s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+.chat-panel-delay-1 { animation-delay: 140ms; }
+.chat-panel-delay-2 { animation-delay: 240ms; }
+
+/* Every message — the first question included — lands rather than blinking into place. */
+@keyframes bubbleIn {
+  from { opacity: 0; transform: translateY(10px) scale(0.96); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
+}
+.animate-bubble-in {
+  animation: bubbleIn 0.4s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+/* The opening question waits for the panel it sits in; later messages land as they arrive. */
+.bubble-delay-first { animation-delay: 380ms; }
+
+/* The chat's backdrop (grid + glows) — referenced by the conversation shell, which had no
+   `fadeIn` to run: it was cutting in behind the card. */
+@keyframes fadeIn {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+.animate-fade-in {
+  animation: fadeIn 0.6s ease-out both;
+}
+
 /* Modal enters from its trigger: scale + fade, not a hard cut. */
 @keyframes modalIn {
   from { opacity: 0; transform: translateY(8px) scale(0.98); }
@@ -136,8 +230,23 @@ body {
   .animate-orbit,
   .animate-ring,
   .animate-step-in,
-  .animate-modal-in {
+  .animate-modal-in,
+  .flash-seal,
+  .flash-line,
+  .flash-word,
+  .animate-chat-in,
+  .animate-chat-panel,
+  .animate-bubble-in,
+  .animate-fade-in {
     animation: none;
+  }
+  /* The flash still has to leave — it just does so plainly. */
+  .flash-stage {
+    transition: opacity 200ms linear;
+  }
+  .flash-stage--out {
+    transform: none;
+    filter: none;
   }
   /* Rings would otherwise sit frozen mid-pulse over the seal. */
   .animate-ring {

@@ -5,6 +5,7 @@ import { useAppStore, completeInput } from "@/store/useAppStore";
 import { getRules, runAnalysis } from "@/lib/api/analysis";
 import { ApiError } from "@/lib/api/client";
 import StatusBadge from "./StatusBadge";
+import DataSourceBadge from "./DataSourceBadge";
 import { PageBackdrop } from "@/components/ui/page-backdrop";
 import {
   CashFlowBar,
@@ -157,6 +158,12 @@ export default function AnalysisPage() {
   const safeYears = years.filter((y) => y.riskTier === "safe").length;
   const warnings = analysis?.warnings ?? [];
   const { apr, aprIsIndicative } = result.provenance;
+  // Real provenance from the backend. Older analyses predate the field — default to manual so
+  // the badge never claims verification that did not happen.
+  const dataSources = result.provenance.dataSources ?? {
+    existingCommitments: "manual" as const,
+    grossSalary: "manual" as const,
+  };
 
   const cap = rules?.deductionCapEmployee ?? 0.3333;
   const safeMax = thresholds?.safeMax ?? 0.25;
@@ -170,10 +177,12 @@ export default function AnalysisPage() {
   const inflationBite = baselineLast.remainingMonthly - lastYear.remainingMonthly;
 
   /**
-   * The composition charts read the user's OWN answers, not the projection — this is today's
-   * month, not a forecast. `input` is null only if the store was rehydrated without them.
+   * The composition charts show today's month, not a forecast — so they read the EFFECTIVE
+   * figures the engine ran on (verified when SIMAH was applied), which keeps the cash-flow and
+   * runway consistent with the DBR above. Fall back to the declared answers only if an older run
+   * in the store predates this field. Null only if the store was rehydrated without either.
    */
-  const input = completeInput(answers);
+  const input = analysis?.input ?? completeInput(answers);
   const flow = input ? cashFlowOf(input, year1.installment) : null;
   const outgoings = flow ? flow.installment + flow.commitments + flow.expenses : 0;
 
@@ -608,6 +617,33 @@ export default function AnalysisPage() {
               {actionError}
             </p>
           )}
+
+          {/* Where each figure came from. Badges read the backend's provenance verbatim — the
+              analysis computes the numbers, this only reports which source supplied them. */}
+          <div className="mt-4 pt-4 border-t border-border/60">
+            <div className="flex flex-wrap items-center justify-between gap-2 mb-2.5">
+              <h3 className="text-sm font-bold text-navy">مصدر البيانات</h3>
+              {dataSources.simah && (
+                <span className="text-[10px] text-text-secondary" style={NUM}>
+                  سمة · مرجع {dataSources.simah.referenceId} · درجة ائتمانية {dataSources.simah.creditScore}
+                </span>
+              )}
+            </div>
+            <dl className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+              <div className="flex items-center justify-between gap-2 bg-warm-bg rounded-[15px] border border-border/60 px-3.5 py-2.5">
+                <dt className="text-[11px] text-text-secondary">الراتب الشهري</dt>
+                <dd>
+                  <DataSourceBadge source={dataSources.grossSalary} size="md" />
+                </dd>
+              </div>
+              <div className="flex items-center justify-between gap-2 bg-warm-bg rounded-[15px] border border-border/60 px-3.5 py-2.5">
+                <dt className="text-[11px] text-text-secondary">الالتزامات الشهرية</dt>
+                <dd>
+                  <DataSourceBadge source={dataSources.existingCommitments} size="md" />
+                </dd>
+              </div>
+            </dl>
+          </div>
 
           <p className="text-[10.5px] text-text-secondary leading-relaxed mt-4 pt-3 border-t border-border/60" style={NUM}>
             هامش {pct(apr)} سنوياً · قواعد ساما {result.provenance.ruleVersion} · تضخم{" "}

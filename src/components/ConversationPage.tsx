@@ -555,7 +555,7 @@ export default function ConversationPage() {
           <aside className="w-full md:w-[280px] flex flex-col text-right justify-between shrink-0 animate-chat-panel chat-panel-delay-1">
             <div>
               <div className="flex items-center gap-3.5 mb-5 justify-start">
-                <img src="/sama.svg" className="w-[130px] h-auto object-contain shrink-0 mix-blend-multiply" alt="SAMA logo" />
+                <img src="/sama.svg" className="w-[130px] h-auto object-contain shrink-0" alt="SAMA logo" />
                 <div className="border-r border-border/80 pr-3.5 py-0.5 text-right">
                   <h3 className="font-bold text-xs text-navy">ساما (SAMA)</h3>
                   <p className="text-[9.5px] text-text-secondary leading-tight mt-0.5">

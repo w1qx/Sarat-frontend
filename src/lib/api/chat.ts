@@ -1,6 +1,6 @@
 "use client";
 
-import type { UserFinancialData } from "@shared/types";
+import type { DataSource, UserFinancialData } from "@shared/types";
 import { request } from "./client";
 
 /**
@@ -24,4 +24,18 @@ export function getQuestions(signal?: AbortSignal): Promise<ScopedQuestion[]> {
   return request<{ questions: ScopedQuestion[] }>("/chat/questions", { signal }).then(
     (r) => r.questions,
   );
+}
+
+/**
+ * The values the backend auto-pulls (GOSI income, SIMAH obligations) for the signed-in user,
+ * with the source that supplied each. Called on the searching screen and merged into the
+ * collected answers before analysis. Empty objects when both pull flags are off.
+ */
+export interface PulledFinancialData {
+  pulled: Partial<UserFinancialData>;
+  provenance: Partial<Record<keyof UserFinancialData, DataSource>>;
+}
+
+export function pullFinancialData(signal?: AbortSignal): Promise<PulledFinancialData> {
+  return request<PulledFinancialData>("/chat/pull", { method: "POST", body: {}, auth: true, signal });
 }

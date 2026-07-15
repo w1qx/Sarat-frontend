@@ -3,8 +3,8 @@
 import type { DataSource } from "@shared/types";
 
 /**
- * Says where a figure came from: "مُدخل يدوياً" (the user typed it) or "موثّق من سمة"
- * (verified against their SIMAH credit report).
+ * Says where a figure came from: "مُدخل يدوياً" (the user typed it), "موثّق من سمة" (verified
+ * against their SIMAH credit report), or "موثّق من التأمينات" (verified from their GOSI record).
  *
  * Never colour alone — every state ships an icon AND a label, so the distinction survives
  * greyscale, colour-blindness, and the app's no-green/no-red status palette.
@@ -30,24 +30,27 @@ const ShieldCheckIcon = (
 );
 
 export default function DataSourceBadge({ source, size = "sm", className = "" }: DataSourceBadgeProps) {
-  const verified = source === "simah";
+  // GOSI and SIMAH are both verified sources; only "manual" is user-typed. "safe" (teal) reads as
+  // trusted/official in this palette — never green.
+  const VERIFIED = {
+    bg: "bg-safe-bg",
+    text: "text-safe",
+    border: "border-safe/25",
+    icon: ShieldCheckIcon,
+  } as const;
 
-  const cfg = verified
-    ? {
-        label: "موثّق من سمة",
-        // "safe" (teal) reads as trusted/official in this palette — never green.
-        bg: "bg-safe-bg",
-        text: "text-safe",
-        border: "border-safe/25",
-        icon: ShieldCheckIcon,
-      }
-    : {
-        label: "مُدخل يدوياً",
-        bg: "bg-warm-bg",
-        text: "text-text-secondary",
-        border: "border-border",
-        icon: PencilIcon,
-      };
+  const cfg =
+    source === "simah"
+      ? { label: "موثّق من سمة", ...VERIFIED }
+      : source === "gosi"
+        ? { label: "موثّق من التأمينات", ...VERIFIED }
+        : {
+            label: "مُدخل يدوياً",
+            bg: "bg-warm-bg",
+            text: "text-text-secondary",
+            border: "border-border",
+            icon: PencilIcon,
+          };
 
   const sizeClasses =
     size === "md" ? "text-xs px-2.5 py-1 gap-1.5" : "text-[10px] px-2 py-0.5 gap-1";

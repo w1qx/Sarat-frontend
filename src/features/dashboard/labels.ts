@@ -24,6 +24,7 @@ export const GOAL_LABEL: Record<FinancingGoal, string> = {
   project: "مشروع",
   debt_consolidation: "دمج الديون",
   personal_need: "حاجة شخصية",
+  personal: "تمويل شخصي",
   other: "هدف آخر",
 };
 

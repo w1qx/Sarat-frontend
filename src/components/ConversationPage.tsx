@@ -2,14 +2,16 @@
 
 import React, { useState, useRef, useEffect, useCallback, useMemo } from "react";
 import { useAppStore, REQUIRED_FIELDS, completeInput } from "@/store/useAppStore";
-import { getQuestions, type ScopedQuestion } from "@/lib/api/chat";
+import { getQuestions, pullFinancialData, type ScopedQuestion } from "@/lib/api/chat";
 import { getFeatureFlags } from "@/lib/api/feature-flags";
 import { ApiError } from "@/lib/api/client";
 import { toast } from "@/lib/toast";
 import { Logo } from "@/components/ui/logo";
 import DataSourceBadge from "@/components/DataSourceBadge";
+import AiOrbDrawer from "@/components/AiOrbDrawer";
+import { BOUNDS } from "@/lib/field-bounds";
 import { GridPattern } from "@/components/ui/page-backdrop";
-import type { UserFinancialData } from "@shared/types";
+import type { DataSource, UserFinancialData } from "@shared/types";
 import {
   motion,
   useMotionValue,
@@ -59,21 +61,7 @@ function parseNumber(val: string): number | null {
   return Number.isFinite(n) ? n : null;
 }
 
-/**
- * The backend's bounds, mirrored so a bad answer is caught AT THE QUESTION instead of being
- * accepted here and rejected by the API at submit time with an opaque "Invalid request body".
- * Financing amount and salary must be > 0; the term must be at least one year.
- */
-const BOUNDS: Partial<Record<keyof UserFinancialData, { min: number; max: number; msg: string }>> = {
-  financingAmount: { min: 1, max: 10_000_000, msg: "أدخل مبلغاً أكبر من صفر (حتى 10,000,000 ريال)." },
-  termYears: { min: 1, max: 30, msg: "مدة السداد يجب أن تكون بين سنة و30 سنة." },
-  grossSalary: { min: 1, max: 1_000_000, msg: "أدخل راتباً أكبر من صفر." },
-  additionalIncome: { min: 0, max: 1_000_000, msg: "أدخل مبلغاً بين 0 و1,000,000 ريال." },
-  existingCommitments: { min: 0, max: 1_000_000, msg: "أدخل مبلغاً بين 0 و1,000,000 ريال." },
-  monthlyExpenses: { min: 0, max: 1_000_000, msg: "أدخل مبلغاً بين 0 و1,000,000 ريال." },
-  savings: { min: 0, max: 10_000_000, msg: "أدخل مبلغاً بين 0 و10,000,000 ريال." },
-  tenureYears: { min: 0, max: 60, msg: "مدة الخدمة يجب أن تكون بين 0 و60 سنة." },
-};
+// The backend's numeric bounds — shared with the voice assistant, see lib/field-bounds.
 
 /** Returns an Arabic error, or null when the value is acceptable to the backend. */
 function validate(field: keyof UserFinancialData, value: number): string | null {
@@ -95,7 +83,17 @@ const YEAR_FIELDS = new Set<keyof UserFinancialData>(["termYears", "tenureYears"
  * The two figures SIMAH can verify. While SIMAH is off these are self-declared ("مُدخل يدوياً");
  * when the flag is on they will be replaced by the bureau's verified numbers at analysis time.
  */
-const SOURCE_TRACKED = new Set<keyof UserFinancialData>(["grossSalary", "existingCommitments"]);
+
+/**
+ * The headline auto-pulled figures (GOSI salary, SIMAH obligations) surfaced — with their source
+ * badge — in the sidebar and review. Sector and tenure are also pulled and merged into `answers`
+ * (so the analysis input is complete), but they aren't shown as cards here; these two are the
+ * ones the pull story is about, and both render as clean "X ريال" amounts.
+ */
+const PULLED_FIELDS: { field: keyof UserFinancialData; ar: string; short: string }[] = [
+  { field: "grossSalary", ar: "الراتب الشهري الإجمالي", short: "الراتب الشهري" },
+  { field: "existingCommitments", ar: "إجمالي الالتزامات الشهرية", short: "الالتزامات" },
+];
 
 interface ChatMessage {
   type: "bot" | "user";
@@ -151,9 +149,28 @@ export default function ConversationPage() {
   const [openBanking, setOpenBanking] = useState(false);
   /** SIMAH credit verification — gated by the `simah_credit` flag, off by default. */
   const [simahEnabled, setSimahEnabled] = useState(false);
+  /** Source of each auto-pulled field, so the sidebar/review can badge them. Empty = nothing pulled. */
+  const [pulledProvenance, setPulledProvenance] = useState<
+    Partial<Record<keyof UserFinancialData, DataSource>>
+  >({});
 
   useEffect(() => {
     const controller = new AbortController();
+
+    // Auto-pull the fields the chat no longer asks for (GOSI salary/sector/tenure, SIMAH
+    // obligations) and merge them into the answers, so the review is complete and analysis can
+    // run. Returns empty objects when the flags are off, so this is a safe no-op then. Done here
+    // (not only on the searching screen) so it works no matter how the advisor was reached.
+    pullFinancialData(controller.signal)
+      .then((result) => {
+        for (const [field, value] of Object.entries(result.pulled)) {
+          setAnswer(field as keyof UserFinancialData, value as never);
+        }
+        setPulledProvenance(result.provenance);
+      })
+      .catch(() => {
+        /* Best-effort: a failed pull just leaves those fields to be asked/blank. */
+      });
 
     getQuestions(controller.signal)
       .then((qs) => {
@@ -186,7 +203,12 @@ export default function ConversationPage() {
       });
 
     return () => controller.abort();
-  }, [setChatStarted]);
+  }, [setChatStarted, setAnswer]);
+
+  /** The pulled fields that actually arrived, ready to render with their badges. */
+  const pulledDisplay = PULLED_FIELDS.filter(
+    (f) => pulledProvenance[f.field] && answers[f.field] !== undefined,
+  );
 
   /* --- The greeting flash: fade in, hold, dissolve into the first question. --- */
   const [flashPhase, setFlashPhase] = useState<"in" | "out" | "done">("in");
@@ -487,6 +509,12 @@ export default function ConversationPage() {
         <div className="absolute left-[-10%] bottom-[-15%] w-[35%] h-[35%] rounded-full bg-navy/10 blur-[120px]" />
       </div>
 
+      {/* The voice-assistant pull strip. Rendered HERE — in the same stacking context as the
+          chat card — so its z-5 is guaranteed to paint under the card's z-10. Gets the same
+          backend-owned questions, so the voice agent asks exactly what the chat asks.
+          Hidden on the review form: answers are complete there, so voice has no job. */}
+      {!reviewMode && <AiOrbDrawer questions={questions} />}
+
       {reviewMode ? (
         <div className="flex w-[92%] max-w-[820px] max-h-full relative bg-slate-50/95 border border-border rounded-[32px] p-4 md:p-5 shadow-[0_25px_60px_rgba(8,47,62,0.15)] z-10 animate-fade-in-up mx-auto" dir="rtl">
           <div className="flex-1 min-w-0 bg-white rounded-[24px] border border-border/85 shadow-[0_15px_40px_rgba(8,47,62,0.08)] p-5 sm:p-6 overflow-y-auto">
@@ -529,6 +557,27 @@ export default function ConversationPage() {
                 </div>
               ))}
             </div>
+
+            {/* Auto-verified figures pulled from GOSI/SIMAH — shown with their source, not asked. */}
+            {pulledDisplay.length > 0 && (
+              <div className="mt-4 space-y-2">
+                <p className="text-[11px] font-bold text-text-secondary">موثّقة تلقائياً</p>
+                {pulledDisplay.map((f) => (
+                  <div
+                    key={f.field}
+                    className="flex items-center justify-between gap-2 py-2.5 px-3.5 rounded-[20px] bg-safe-bg/40 border border-safe/15"
+                  >
+                    <span className="text-sm text-text-secondary">{f.ar}</span>
+                    <div className="flex items-center gap-2 shrink-0">
+                      <span className="font-semibold text-navy" style={{ fontVariantNumeric: "tabular-nums" }}>
+                        {labelFor(f.field, answers[f.field])}
+                      </span>
+                      <DataSourceBadge source={pulledProvenance[f.field]!} />
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
 
             <div className="flex flex-col sm:flex-row gap-3 mt-6">
               <button
@@ -642,36 +691,32 @@ export default function ConversationPage() {
 
               <div className="space-y-2">
                 <p className="text-[10px] font-bold text-text-secondary uppercase tracking-wider">
-                  بياناتك حتى الآن:
+                  بياناتك الموثّقة:
                 </p>
 
                 <div className="space-y-1.5">
-                  {(questions ?? [])
-                    .filter((q) => answers[q.field] !== undefined)
-                    .map((q) => (
-                      <div
-                        key={q.field}
-                        className="p-2.5 px-4 rounded-[20px] text-xs bg-white/50 border border-border/40 text-navy"
-                      >
-                        <div className="flex items-center justify-between gap-2">
-                          <span className="text-text-secondary truncate">{shortLabel(q.field)}</span>
-                          <span className="font-semibold shrink-0" style={{ fontVariantNumeric: "tabular-nums" }}>
-                            {labelFor(q.field, answers[q.field])}
-                          </span>
-                        </div>
-                        {/* Source indicator for the two SIMAH-verifiable figures.
-                            TODO: once a per-field provenance endpoint exists, read the source
-                            from the backend instead of deriving it from the `simah_credit` flag. */}
-                        {SOURCE_TRACKED.has(q.field) && (
-                          <div className="mt-1.5 flex justify-end">
-                            <DataSourceBadge source={simahEnabled ? "simah" : "manual"} />
-                          </div>
-                        )}
+                  {/* Only the auto-pulled figures (GOSI salary, SIMAH obligations) with their source
+                      badge. The typed answers live in the chat and the review, not here. */}
+                  {pulledDisplay.map((f) => (
+                    <div
+                      key={f.field}
+                      className="p-2.5 px-4 rounded-[20px] text-xs bg-safe-bg/40 border border-safe/15 text-navy"
+                    >
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="text-text-secondary truncate">{f.short}</span>
+                        <span className="font-semibold shrink-0" style={{ fontVariantNumeric: "tabular-nums" }}>
+                          {labelFor(f.field, answers[f.field])}
+                        </span>
                       </div>
-                    ))}
-                  {REQUIRED_FIELDS.every((f) => answers[f] === undefined) && (
+                      <div className="mt-1.5 flex justify-end">
+                        <DataSourceBadge source={pulledProvenance[f.field]!} />
+                      </div>
+                    </div>
+                  ))}
+
+                  {pulledDisplay.length === 0 && (
                     <p className="text-[11px] text-text-secondary leading-relaxed">
-                      ستظهر إجاباتك هنا أولاً بأول.
+                      سنعرض هنا راتبك والتزاماتك الموثّقة بمجرد جلبها.
                     </p>
                   )}
                 </div>
@@ -680,7 +725,10 @@ export default function ConversationPage() {
 
             <div className="mt-4 bg-navy/5 border border-navy/10 rounded-[20px] p-2.5 px-3.5 flex items-center gap-2 justify-end">
               <span className="text-[10.5px] text-navy font-bold" style={{ fontVariantNumeric: "tabular-nums" }}>
-                {Object.keys(answers).length} من {totalQuestions} مكتملة
+                {/* Count only the ASKED questions answered — `answers` also holds the pulled
+                    fields, which would otherwise push the count past the question total. */}
+                {(questions ?? []).filter((q) => answers[q.field] !== undefined).length} من{" "}
+                {totalQuestions} مكتملة
               </span>
               <span className="w-1.5 h-1.5 rounded-full bg-navy animate-pulse" />
             </div>
@@ -832,24 +880,6 @@ export default function ConversationPage() {
       )}
     </div>
   );
-}
-
-/** Compact labels for the sidebar; the full question text is too long for a 280px column. */
-function shortLabel(field: keyof UserFinancialData): string {
-  const labels: Record<keyof UserFinancialData, string> = {
-    goal: "الهدف",
-    financingAmount: "مبلغ التمويل",
-    termYears: "مدة السداد",
-    grossSalary: "الراتب الشهري",
-    additionalIncome: "دخل إضافي",
-    existingCommitments: "الالتزامات",
-    monthlyExpenses: "المصروفات",
-    familyStatus: "الحالة الأسرية",
-    savings: "المدخرات",
-    employmentSector: "قطاع العمل",
-    tenureYears: "مدة الخدمة",
-  };
-  return labels[field];
 }
 
 /* Minimal typings for the Web Speech API, which TS does not ship. */

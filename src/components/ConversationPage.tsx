@@ -1261,15 +1261,18 @@ function FolderInteraction({ onFileSelect }: { onFileSelect: (file: File) => voi
         onClick={handleFolderClick}
         onMouseEnter={() => setIsOpen(true)}
         onMouseLeave={() => setIsOpen(false)}
-        className="w-52 h-32 relative cursor-pointer select-none"
+        className="relative cursor-pointer select-none mx-auto"
+        style={{ width: "200px", height: "120px" }}
       >
         {/* Folder Back Panel */}
         <div
-          className="folder relative w-[88%] mx-auto h-full flex justify-center items-center"
+          className="relative mx-auto flex justify-center items-center"
           style={{
             background: "#1E1A16",
             boxShadow: "0px 0px 15px 10px rgba(17, 17, 17, 0.2) inset",
-            borderRadius: 12,
+            borderRadius: "12px",
+            width: "176px",
+            height: "120px",
           }}
         >
           {/* Document pages inside the folder */}
@@ -1298,7 +1301,8 @@ function FolderInteraction({ onFileSelect }: { onFileSelect: (file: File) => voi
               initial={page.initial}
               animate={isOpen ? page.open : page.initial}
               transition={page.transition}
-              className={`absolute top-2 w-20 h-fit rounded-lg ${page.className}`}
+              className={`absolute top-2 rounded-lg ${page.className}`}
+              style={{ width: "80px" }}
             >
               <FolderPage />
             </motion.div>
@@ -1309,7 +1313,8 @@ function FolderInteraction({ onFileSelect }: { onFileSelect: (file: File) => voi
         <motion.div
           animate={{ rotateX: isOpen ? -38 : 0 }}
           transition={{ type: "spring", duration: 0.5, bounce: 0.2 }}
-          className="absolute -left-[1px] -right-[1px] -bottom-[1px] z-30 h-26 rounded-2xl origin-bottom flex justify-center items-center overflow-visible"
+          className="absolute -left-[1px] -right-[1px] -bottom-[1px] z-30 rounded-2xl origin-bottom flex justify-center items-center overflow-visible"
+          style={{ height: "96px", width: "200px" }}
         >
           <svg
             className="w-full h-full overflow-visible"
@@ -1373,7 +1378,10 @@ function FolderInteraction({ onFileSelect }: { onFileSelect: (file: File) => voi
 
 // Inner page component styled with Srah theme colors
 const FolderPage = () => (
-  <div className="w-full h-16 bg-gradient-to-b from-[#F5EFEB] to-[#EDE7E0] border border-[#DDD3C9] rounded-lg shadow-sm p-1.5 flex flex-col justify-between overflow-hidden">
+  <div
+    className="w-full bg-gradient-to-b from-[#F5EFEB] to-[#EDE7E0] border border-[#DDD3C9] rounded-lg shadow-sm p-1.5 flex flex-col justify-between overflow-hidden"
+    style={{ height: "64px" }}
+  >
     <div className="flex flex-col gap-0.5">
       <div className="w-1/2 h-1 bg-[#00897B]/40 rounded-full" />
       <div className="w-3/4 h-0.5 bg-[#DDD3C9] rounded-full" />

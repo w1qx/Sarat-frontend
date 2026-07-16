@@ -1,11 +1,15 @@
 "use client";
 
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useSyncExternalStore } from 'react';
 import { HiOutlineMenuAlt3 } from 'react-icons/hi';
 import { IoClose } from 'react-icons/io5';
 import Link from 'next/link';
-import { usePathname } from 'next/navigation';
+import { usePathname, useRouter } from 'next/navigation';
 import { useAppStore } from '@/store/useAppStore';
+import { useConsentStore } from '@/store/useConsentStore';
+import { logout } from '@/lib/api/auth';
+import { getAccessToken } from '@/lib/api/client';
+import { toast } from '@/lib/toast';
 
 import { Logo } from './ui/logo';
 
@@ -20,15 +24,42 @@ const FLOW_STEPS = [
   { num: 4, label: 'العروض المناسبة' },
 ];
 
+/** The session token has no change event; re-renders (every navigation) re-read it. */
+const subscribeNever = () => () => {};
+
 const Navbar = () => {
   const [isScrolled, setIsScrolled] = useState(false);
   const [isMobileOpen, setIsMobileOpen] = useState(false);
   const pathname = usePathname();
+  const router = useRouter();
   const isConsent = pathname === '/consent';
   const isSearching = pathname === '/searching';
   const isAdvisor = pathname === '/advisor';
   const isFlow = isConsent || isSearching || isAdvisor;
   const { currentStep, resetAll } = useAppStore();
+
+  // Whether THIS tab holds a session. The snapshot is re-read on every render, and
+  // every login/logout navigates (→ re-render), so the button tracks the session
+  // without effect-driven state. Server snapshot is false: no session during SSR.
+  const authed = useSyncExternalStore(
+    subscribeNever,
+    () => Boolean(getAccessToken()),
+    () => false,
+  );
+
+  const handleLogout = async () => {
+    try {
+      await logout(); // revokes the session server-side and drops the token
+    } catch {
+      /* the token is cleared locally even when the API call fails */
+    }
+    // Account switching must not leak one user's state to the next: wipe the
+    // module-level stores that survive SPA navigation.
+    resetAll();
+    useConsentStore.getState().reset();
+    toast.success('تم تسجيل الخروج');
+    router.push('/login');
+  };
 
   // /searching is the data pull that opens step 2 — it belongs to بياناتك, same as the questions.
   const activeStep = isConsent ? 1 : isSearching ? 2 : currentStep + 1;
@@ -150,6 +181,23 @@ const Navbar = () => {
             <Link href="/login" className="navbar-notch__cta" onClick={() => setIsMobileOpen(false)}>
               ابدأ الآن
             </Link>
+          )}
+
+          {/* Without a logout there is no clean way to switch accounts on one device —
+              the next person inherits the previous session. */}
+          {authed && (
+            <button
+              onClick={handleLogout}
+              className="flex items-center gap-1.5 text-xs font-semibold text-text-secondary hover:text-navy transition-colors cursor-pointer whitespace-nowrap"
+              aria-label="تسجيل الخروج"
+            >
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4" />
+                <polyline points="16 17 21 12 16 7" />
+                <line x1="21" y1="12" x2="9" y2="12" />
+              </svg>
+              تسجيل الخروج
+            </button>
           )}
 
           {!isFlow && (

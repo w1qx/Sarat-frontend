@@ -135,9 +135,9 @@ export const LoginPage = ({
     try {
       // Verifying IS the signup: there is no separate register endpoint, which is why the
       // PDPL consent has to ride along on the first-ever verify.
-      const { profile } = await verifyOtp(email.trim().toLowerCase(), otpCode, pdplConsent);
-      toast.success("تم تسجيل الدخول", `مرحباً بك، ${profile.email}`);
-      onLoginSuccess?.();
+      const { profile, isNewUser } = await verifyOtp(email.trim().toLowerCase(), otpCode, pdplConsent);
+      toast.success(isNewUser ? "تم إنشاء حسابك" : "تم تسجيل الدخول", `مرحباً بك، ${profile.email}`);
+      onLoginSuccess?.(profile, isNewUser);
     } catch (err) {
       const msg =
         err instanceof ApiError
@@ -178,10 +178,10 @@ export const LoginPage = ({
       setTimeout(async () => {
         if (showNafathModal) {
           try {
-            await mockNafathLogin(nationalId);
+            const { profile, isNewUser } = await mockNafathLogin(nationalId);
             toast.success("تم التحقق بنجاح", "تم تأكيد الهوية الوطنية عبر تطبيق نفاذ");
             setShowNafathModal(false);
-            onLoginSuccess?.();
+            onLoginSuccess?.(profile, isNewUser);
           } catch (err) {
             toast.error("فشل التحقق عبر نفاذ", err instanceof Error ? err.message : "حدث خطأ غير متوقع");
           }

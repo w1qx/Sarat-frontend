@@ -22,15 +22,15 @@ export async function verifyOtp(
   code: string,
   pdplConsent: boolean,
   signal?: AbortSignal,
-): Promise<{ session: AuthSession; profile: UserProfile }> {
-  const data = await request<{ session: AuthSession; profile: UserProfile }>("/auth/otp/verify", {
+): Promise<{ session: AuthSession; profile: UserProfile; isNewUser: boolean }> {
+  const data = await request<{ session: AuthSession; profile: UserProfile; isNewUser?: boolean }>("/auth/otp/verify", {
     method: "POST",
     body: { email, code, pdplConsent },
     signal,
   });
 
   setAccessToken(data.session.accessToken);
-  return data;
+  return { ...data, isNewUser: data.isNewUser ?? false };
 }
 
 export function getProfile(signal?: AbortSignal): Promise<UserProfile> {
@@ -50,13 +50,13 @@ export async function logout(): Promise<void> {
 export async function mockNafathLogin(
   nationalId: string,
   signal?: AbortSignal,
-): Promise<{ session: AuthSession; profile: UserProfile }> {
-  const data = await request<{ session: AuthSession; profile: UserProfile }>("/auth/nafath/mock-login", {
+): Promise<{ session: AuthSession; profile: UserProfile; isNewUser: boolean }> {
+  const data = await request<{ session: AuthSession; profile: UserProfile; isNewUser?: boolean }>("/auth/nafath/mock-login", {
     method: "POST",
     body: { nationalId },
     signal,
   });
 
   setAccessToken(data.session.accessToken);
-  return data;
+  return { ...data, isNewUser: data.isNewUser ?? false };
 }

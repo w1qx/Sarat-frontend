@@ -11,6 +11,7 @@ import DataSourceBadge from "@/components/DataSourceBadge";
 import AiOrbDrawer from "@/components/AiOrbDrawer";
 import { BOUNDS } from "@/lib/field-bounds";
 import { GridPattern } from "@/components/ui/page-backdrop";
+import AnimatedStepList, { type Step, type StepStatus } from "@/features/searching/AnimatedStepList";
 import type { DataSource, UserFinancialData } from "@shared/types";
 import {
   motion,
@@ -31,6 +32,14 @@ const GREETING_WORDS = ["أهلًا،", "أنا", "سراة"];
  * roughly a second to be read.
  */
 const FLASH_HOLD_MS = 2900;
+
+const SEARCH_STEPS = [
+  { id: "verify", label: "نتحقق من بياناتك" },
+  { id: "gosi", label: "نجلب دخلك من التأمينات الاجتماعية" },
+  { id: "simah", label: "نجلب تقريرك الائتماني من سمة" },
+  { id: "match", label: "نطابق مع أنظمة الإقراض المسؤول" },
+  { id: "prepare", label: "نجهّز تحليلك" },
+] as const;
 /** Must match the `.flash-stage` transition in globals.css. */
 const FLASH_FADE_MS = 620;
 
@@ -170,6 +179,10 @@ export default function ConversationPage() {
   const [countdown, setCountdown] = useState(60);
   const [loading, setLoading] = useState(false);
   const [selectedFileName, setSelectedFileName] = useState("");
+  
+  // Checklist steps animation states
+  const [activeStep, setActiveStep] = useState(0);
+  const [dataLoaded, setDataLoaded] = useState(false);
 
   // Nafath timer countdown
   useEffect(() => {
@@ -184,6 +197,31 @@ export default function ConversationPage() {
     }
     return () => clearInterval(timer);
   }, [gatewayState, countdown]);
+
+  // Step checklist interval driver
+  useEffect(() => {
+    if (gatewayState !== "pulling_data") return;
+    const timer = setInterval(() => {
+      setActiveStep((current) => {
+        if (current >= SEARCH_STEPS.length) {
+          clearInterval(timer);
+          return current;
+        }
+        return current + 1;
+      });
+    }, 700);
+    return () => clearInterval(timer);
+  }, [gatewayState]);
+
+  // Transition to completed when checklist finishes and data is fully ready
+  useEffect(() => {
+    if (gatewayState === "pulling_data" && activeStep >= SEARCH_STEPS.length && dataLoaded) {
+      const delay = setTimeout(() => {
+        setGatewayState("completed");
+      }, 500);
+      return () => clearTimeout(delay);
+    }
+  }, [gatewayState, activeStep, dataLoaded]);
 
   const handleNafathSubmit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -204,6 +242,8 @@ export default function ConversationPage() {
         try {
           await mockNafathLogin(nationalId);
           toast.success("تم تأكيد الهوية", "تم التحقق من هويتك عبر نفاذ.");
+          setDataLoaded(false);
+          setActiveStep(0);
           setGatewayState("pulling_data");
           
           // Trigger pullFinancialData to update the store with fetched data
@@ -212,7 +252,7 @@ export default function ConversationPage() {
             setAnswer(field as keyof UserFinancialData, value as never);
           }
           setPulledProvenance(result.provenance);
-          setGatewayState("completed");
+          setDataLoaded(true);
         } catch (err) {
           toast.error("فشل التحقق عبر نفاذ", err instanceof Error ? err.message : "حدث خطأ غير متوقع");
           setGatewayState("choose");
@@ -231,7 +271,11 @@ export default function ConversationPage() {
       setAnswer("grossSalary", 18500 as never);
       setAnswer("existingCommitments", 4200 as never);
       toast.success("تم تحليل تقرير سمة بنجاح", `تم استخراج الراتب والالتزامات من الملف: ${file.name}`);
-      setGatewayState("completed");
+      
+      // Go to checklist step and mark data as loaded
+      setDataLoaded(true);
+      setActiveStep(0);
+      setGatewayState("pulling_data");
     }, 4500);
   };
 
@@ -599,7 +643,8 @@ export default function ConversationPage() {
                   <button
                     type="button"
                     onClick={() => setGatewayState("nafath_modal")}
-                    className="w-full h-14 bg-[#00897B] hover:bg-[#00695C] text-white font-bold text-base rounded-2xl transition-all duration-200 active:scale-[0.98] cursor-pointer flex items-center justify-center gap-2"
+                    className="w-full h-14 text-white font-bold text-base transition-all duration-200 active:scale-[0.98] cursor-pointer flex items-center justify-center gap-2"
+                    style={{ borderRadius: "16px", backgroundColor: "#00897B" }}
                   >
                     التحقق عبر نفاذ
                   </button>
@@ -732,32 +777,31 @@ export default function ConversationPage() {
             </motion.div>
           )}
 
-          {gatewayState === "pulling_data" && (
-            <motion.div
-              key="pulling_data"
-              initial={{ opacity: 0, scale: 0.95 }}
-              animate={{ opacity: 1, scale: 1 }}
-              exit={{ opacity: 0, scale: 0.95 }}
-              className="w-full max-w-md bg-white border border-border rounded-3xl p-8 shadow-xl flex flex-col items-center gap-6"
-            >
-              <div className="relative w-20 h-20 flex items-center justify-center bg-[#00897B]/10 rounded-full text-[#00897B]">
-                <Smartphone className="w-10 h-10 animate-bounce" />
-                <span className="absolute inset-0 rounded-full border-4 border-[#00897B]/30 animate-ping" />
-              </div>
-              <div className="text-center">
-                <h3 className="text-lg font-bold text-navy mb-2">جاري استيراد البيانات المالية</h3>
-                <p className="text-xs text-text-secondary">يرجى الانتظار لبضع ثوانٍ...</p>
-              </div>
-              <div className="w-full bg-neutral-100 h-2 rounded-full overflow-hidden">
-                <motion.div
-                  initial={{ width: "0%" }}
-                  animate={{ width: "100%" }}
-                  transition={{ duration: 3, ease: "easeInOut" }}
-                  className="h-full bg-[#00897B]"
-                />
-              </div>
-            </motion.div>
-          )}
+          {gatewayState === "pulling_data" && (() => {
+            const stepModel: Step[] = SEARCH_STEPS.map((step, i) => {
+              const status: StepStatus = i < activeStep ? "done" : i === activeStep ? "running" : "pending";
+              return { id: step.id, title: step.label, status };
+            });
+            return (
+              <motion.div
+                key="pulling_data"
+                initial={{ opacity: 0, scale: 0.95 }}
+                animate={{ opacity: 1, scale: 1 }}
+                exit={{ opacity: 0, scale: 0.95 }}
+                className="w-full max-w-md bg-white border border-border rounded-3xl p-8 shadow-xl text-center flex flex-col items-center"
+              >
+                <ProcessSeal />
+                <h1 className="mt-6 text-xl font-bold text-navy">
+                  جارٍ جلب بياناتك التمويلية...
+                </h1>
+                <p className="mt-1.5 text-xs text-text-secondary">
+                  يرجى عدم إغلاق هذه الصفحة لتفويض السحب بنجاح.
+                </p>
+
+                <AnimatedStepList className="mt-6 text-right w-full" steps={stepModel} />
+              </motion.div>
+            );
+          })()}
         </AnimatePresence>
       </div>
     );
@@ -1217,7 +1261,7 @@ function FolderInteraction({ onFileSelect }: { onFileSelect: (file: File) => voi
         onClick={handleFolderClick}
         onMouseEnter={() => setIsOpen(true)}
         onMouseLeave={() => setIsOpen(false)}
-        className="w-72 h-44 relative cursor-pointer select-none"
+        className="w-52 h-32 relative cursor-pointer select-none"
       >
         {/* Folder Back Panel */}
         <div
@@ -1231,20 +1275,20 @@ function FolderInteraction({ onFileSelect }: { onFileSelect: (file: File) => voi
           {/* Document pages inside the folder */}
           {[
             {
-              initial: { rotate: -3, x: -32, y: 2 },
-              open: { rotate: -8, x: -55, y: -45 },
+              initial: { rotate: -3, x: -20, y: 2 },
+              open: { rotate: -8, x: -35, y: -30 },
               transition: { ...pageVariants.spring, bounce: 0.15, stiffness: 160, damping: 22 },
               className: "z-10 shadow-md",
             },
             {
               initial: { rotate: 0, x: 0, y: 0 },
-              open: { rotate: 1, x: 2, y: -60 },
+              open: { rotate: 1, x: 2, y: -40 },
               transition: { ...pageVariants.spring, duration: 0.55, bounce: 0.12, stiffness: 190, damping: 24 },
               className: "z-20 shadow-lg",
             },
             {
-              initial: { rotate: 3.5, x: 32, y: 1 },
-              open: { rotate: 9, x: 55, y: -50 },
+              initial: { rotate: 3.5, x: 20, y: 1 },
+              open: { rotate: 9, x: 35, y: -35 },
               transition: { ...pageVariants.spring, duration: 0.58, bounce: 0.17, stiffness: 170, damping: 21 },
               className: "z-10 shadow-md",
             },
@@ -1254,7 +1298,7 @@ function FolderInteraction({ onFileSelect }: { onFileSelect: (file: File) => voi
               initial={page.initial}
               animate={isOpen ? page.open : page.initial}
               transition={page.transition}
-              className={`absolute top-2 w-28 h-fit rounded-lg ${page.className}`}
+              className={`absolute top-2 w-20 h-fit rounded-lg ${page.className}`}
             >
               <FolderPage />
             </motion.div>
@@ -1265,7 +1309,7 @@ function FolderInteraction({ onFileSelect }: { onFileSelect: (file: File) => voi
         <motion.div
           animate={{ rotateX: isOpen ? -38 : 0 }}
           transition={{ type: "spring", duration: 0.5, bounce: 0.2 }}
-          className="absolute -left-[1px] -right-[1px] -bottom-[1px] z-30 h-36 rounded-2xl origin-bottom flex justify-center items-center overflow-visible"
+          className="absolute -left-[1px] -right-[1px] -bottom-[1px] z-30 h-26 rounded-2xl origin-bottom flex justify-center items-center overflow-visible"
         >
           <svg
             className="w-full h-full overflow-visible"
@@ -1329,8 +1373,8 @@ function FolderInteraction({ onFileSelect }: { onFileSelect: (file: File) => voi
 
 // Inner page component styled with Srah theme colors
 const FolderPage = () => (
-  <div className="w-full h-24 bg-gradient-to-b from-[#F5EFEB] to-[#EDE7E0] border border-[#DDD3C9] rounded-lg shadow-sm p-2 flex flex-col justify-between">
-    <div className="flex flex-col gap-1">
+  <div className="w-full h-16 bg-gradient-to-b from-[#F5EFEB] to-[#EDE7E0] border border-[#DDD3C9] rounded-lg shadow-sm p-1.5 flex flex-col justify-between overflow-hidden">
+    <div className="flex flex-col gap-0.5">
       <div className="w-1/2 h-1 bg-[#00897B]/40 rounded-full" />
       <div className="w-3/4 h-0.5 bg-[#DDD3C9] rounded-full" />
       <div className="w-full h-0.5 bg-[#DDD3C9] rounded-full" />
@@ -1341,3 +1385,42 @@ const FolderPage = () => (
     </div>
   </div>
 );
+
+function ProcessSeal({ animate = true }: { animate?: boolean }) {
+  return (
+    <div className="relative w-28 h-28 mx-auto" aria-hidden="true">
+      {animate && (
+        <>
+          <span className="absolute inset-0 rounded-full border border-[#00897B]/30 animate-ring" />
+          <span
+            className="absolute inset-0 rounded-full border border-[#00897B]/25 animate-ring"
+            style={{ animationDelay: "0.8s" }}
+          />
+          <span
+            className="absolute inset-0 rounded-full border border-navy/15 animate-ring"
+            style={{ animationDelay: "1.6s" }}
+          />
+          <svg viewBox="0 0 100 100" className="absolute inset-0 w-full h-full animate-orbit">
+            <circle cx="50" cy="50" r="46" fill="none" stroke="var(--color-border)" strokeWidth="2" />
+            <circle
+              cx="50"
+              cy="50"
+              r="46"
+              fill="none"
+              stroke="#00897B"
+              strokeWidth="2.5"
+              strokeLinecap="round"
+              strokeDasharray="46 243"
+            />
+          </svg>
+        </>
+      )}
+      {!animate && (
+        <div className="absolute inset-0 rounded-full border-2 border-border" />
+      )}
+      <span className="absolute inset-[14px] flex items-center justify-center">
+        <Logo className="w-14 h-auto text-navy" />
+      </span>
+    </div>
+  );
+}

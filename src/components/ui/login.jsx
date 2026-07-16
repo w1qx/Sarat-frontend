@@ -281,28 +281,6 @@ export const LoginPage = ({
             {/* STEP 1: EMAIL ENTRY */}
             {step === 'email' && (
               <div className="flex flex-col gap-6 w-full">
-                {/* Nafath CTA - Solid official Teal Green for high trust */}
-                <button
-                  type="button"
-                  onClick={openNafathModal}
-                  className="animate-element animate-delay-300 w-full h-[60px] text-lg font-bold transition-all duration-300 hover:scale-[1.02] hover:shadow-lg active:scale-[0.98] cursor-pointer flex items-center justify-center gap-3 text-white"
-                  style={{
-                    background: '#00897B',
-                    borderRadius: '99px',
-                    fontFamily: "'IBM Plex Arabic', sans-serif",
-                  }}
-                >
-                  <KeyRound className="w-5 h-5 text-white" />
-                  تسجيل الدخول عبر نفاذ
-                </button>
-
-                {/* Divider */}
-                <div className="animate-element animate-delay-400 flex items-center gap-6 my-2">
-                  <span className="flex-1 h-[1px]" style={{ background: 'rgba(0,0,0,0.1)' }} />
-                  <span className="text-xs text-neutral-500 font-semibold whitespace-nowrap">أو الدخول بالبريد الإلكتروني</span>
-                  <span className="flex-1 h-[1px]" style={{ background: 'rgba(0,0,0,0.1)' }} />
-                </div>
-
                 {/* Email Login Form */}
                 <form className="flex flex-col gap-6" onSubmit={handleSendOtp}>
                   <div className="animate-element animate-delay-500">

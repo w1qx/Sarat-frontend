@@ -106,6 +106,11 @@ interface RequestOptions {
   signal?: AbortSignal;
   /** Send the bearer token. */
   auth?: boolean;
+  /**
+   * Send this Blob/File as the raw request body (Content-Type taken from the blob),
+   * bypassing JSON encoding — used for the PDF statement upload.
+   */
+  rawBody?: Blob;
   /** Internal: prevents an infinite refresh loop. */
   _retried?: boolean;
 }
@@ -161,9 +166,11 @@ async function refreshSession(): Promise<boolean> {
 }
 
 export async function request<T>(path: string, options: RequestOptions = {}): Promise<T> {
-  const { method = "GET", body, signal, auth = false, _retried = false } = options;
+  const { method = "GET", body, signal, auth = false, rawBody, _retried = false } = options;
 
-  const headers: Record<string, string> = { "Content-Type": "application/json" };
+  const headers: Record<string, string> = {
+    "Content-Type": rawBody ? rawBody.type || "application/octet-stream" : "application/json",
+  };
   if (auth) {
     const token = getAccessToken();
     if (token) headers.Authorization = `Bearer ${token}`;
@@ -176,7 +183,7 @@ export async function request<T>(path: string, options: RequestOptions = {}): Pr
       headers,
       credentials: "include",
       signal,
-      body: body === undefined ? undefined : JSON.stringify(body),
+      body: rawBody ?? (body === undefined ? undefined : JSON.stringify(body)),
     });
   } catch (e) {
     if (e instanceof DOMException && e.name === "AbortError") throw e;

@@ -39,3 +39,18 @@ export interface PulledFinancialData {
 export function pullFinancialData(signal?: AbortSignal): Promise<PulledFinancialData> {
   return request<PulledFinancialData>("/chat/pull", { method: "POST", body: {}, auth: true, signal });
 }
+
+/**
+ * The "رفع تقرير سمة" gateway: uploads the user's SIMAH credit-report PDF (raw body, not
+ * multipart) and gets back the extracted salary/obligations in the same `{ pulled, provenance }`
+ * shape as /chat/pull, so callers merge it identically. Extraction is server-side — see the
+ * backend's statement-extraction.ts for what is real vs mocked.
+ */
+export function uploadStatement(file: File, signal?: AbortSignal): Promise<PulledFinancialData> {
+  return request<PulledFinancialData>("/chat/statement", {
+    method: "POST",
+    rawBody: file,
+    auth: true,
+    signal,
+  });
+}

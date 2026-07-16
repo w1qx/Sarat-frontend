@@ -2,7 +2,7 @@
 
 import React, { useState, useRef, useEffect, useCallback, useMemo } from "react";
 import { useAppStore, REQUIRED_FIELDS, completeInput } from "@/store/useAppStore";
-import { getQuestions, pullFinancialData, type ScopedQuestion } from "@/lib/api/chat";
+import { getQuestions, pullFinancialData, uploadStatement, type ScopedQuestion } from "@/lib/api/chat";
 import { getFeatureFlags } from "@/lib/api/feature-flags";
 import { ApiError } from "@/lib/api/client";
 import { toast } from "@/lib/toast";
@@ -261,22 +261,29 @@ export default function ConversationPage() {
     }, 1200);
   };
 
-  const handlePdfUpload = (file: File) => {
+  const handlePdfUpload = async (file: File) => {
     setSelectedFileName(file.name);
     setGatewayState("pdf_processing");
-    
-    // Simulate processing of PDF report
-    setTimeout(() => {
-      // Stub the data to represent extracted SIMAH values
-      setAnswer("grossSalary", 18500 as never);
-      setAnswer("existingCommitments", 4200 as never);
+
+    try {
+      // Real round-trip: the backend validates and parses the report, answering with the
+      // same { pulled, provenance } contract as /chat/pull — so it merges identically and
+      // the extracted figures carry the "موثّق من سمة" badge.
+      const result = await uploadStatement(file);
+      for (const [field, value] of Object.entries(result.pulled)) {
+        setAnswer(field as keyof UserFinancialData, value as never);
+      }
+      setPulledProvenance((prev) => ({ ...prev, ...result.provenance }));
       toast.success("تم تحليل تقرير سمة بنجاح", `تم استخراج الراتب والالتزامات من الملف: ${file.name}`);
-      
+
       // Go to checklist step and mark data as loaded
       setDataLoaded(true);
       setActiveStep(0);
       setGatewayState("pulling_data");
-    }, 4500);
+    } catch {
+      toast.error("تعذّر تحليل الملف", "تأكد أن الملف تقرير PDF صالح ثم أعد المحاولة.");
+      setGatewayState("choose");
+    }
   };
 
   useEffect(() => {

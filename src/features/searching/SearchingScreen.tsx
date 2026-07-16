@@ -9,7 +9,7 @@ import DataSourceBadge from "@/components/DataSourceBadge";
 import { useAppStore } from "@/store/useAppStore";
 import { useConsentStore } from "@/store/useConsentStore";
 import { getRules } from "@/lib/api/analysis";
-import { getQuestions, pullFinancialData, type PulledFinancialData } from "@/lib/api/chat";
+import { getQuestions, pullFinancialData, uploadStatement, type PulledFinancialData } from "@/lib/api/chat";
 import { getProfile, mockNafathLogin } from "@/lib/api/auth";
 import { getFeatureFlags } from "@/lib/api/feature-flags";
 import AnimatedStepList, { type Step, type StepStatus } from "./AnimatedStepList";
@@ -382,20 +382,25 @@ export default function SearchingScreen() {
     }, 1200);
   };
 
-  const handlePdfUpload = (file: File) => {
+  const handlePdfUpload = async (file: File) => {
     setSelectedFileName(file.name);
     setScreenState("pdf_processing");
-    
-    // Simulate processing of PDF report
-    setTimeout(() => {
-      // Stub the data to represent extracted SIMAH values
-      setAnswer("grossSalary", 18500 as never);
-      setAnswer("existingCommitments", 4200 as never);
+
+    try {
+      // Real round-trip: the backend validates and parses the report, answering with the
+      // same { pulled, provenance } contract as /chat/pull — merged like the auto-pull.
+      const result = await uploadStatement(file);
+      for (const [field, value] of Object.entries(result.pulled)) {
+        setAnswer(field as keyof UserFinancialData, value as never);
+      }
       toast.success("تم تحليل تقرير سمة بنجاح", `تم استخراج الراتب والالتزامات من الملف: ${file.name}`);
-      
+
       // Proceed directly to Chat advisor after parsing is done
       router.push(NEXT_ROUTE);
-    }, 4500);
+    } catch {
+      toast.error("تعذّر تحليل الملف", "تأكد أن الملف تقرير PDF صالح ثم أعد المحاولة.");
+      setScreenState("choose");
+    }
   };
 
   const retry = () => {

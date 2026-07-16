@@ -685,7 +685,7 @@ export default function ConversationPage() {
                 <p className="text-xs text-neutral-500">التحقق من الهوية لتفويض سحب البيانات</p>
               </div>
               <form onSubmit={handleNafathSubmit} className="flex flex-col gap-5">
-                <div className="bg-[#E0F2F1]/40 p-4 rounded-xl text-[#00695C] text-xs leading-relaxed text-center">
+                <div className="bg-[#E0F2F1]/40 p-4 text-[#00695C] text-xs leading-relaxed text-center" style={{ borderRadius: "12px" }}>
                   الرجاء إدخال رقم الهوية الوطنية لتأكيد طلب التحقق عبر تطبيق نفاذ في جوالك.
                 </div>
                 <div className="flex flex-col gap-2">
@@ -706,7 +706,8 @@ export default function ConversationPage() {
                 <button
                   type="submit"
                   disabled={loading}
-                  className="w-full h-14 bg-[#00897B] hover:bg-[#00695C] text-white font-bold rounded-xl transition-all flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50"
+                  className="w-full h-14 text-white font-bold transition-all flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50"
+                  style={{ borderRadius: "16px", backgroundColor: "#00897B" }}
                 >
                   {loading ? "جاري الاتصال..." : "إرسال طلب التحقق"}
                 </button>

@@ -32,25 +32,42 @@ export const LoginPage = ({
     const video = videoRef.current;
     if (!video) return;
 
-    const tryPlay = () => {
+    const playVideo = () => {
       video.muted = true;
-      video.play().catch(() => {
-        // Retry after 500ms if autoplay fails
-        setTimeout(tryPlay, 500);
-      });
+      const playPromise = video.play();
+      if (playPromise !== undefined) {
+        playPromise.catch((error) => {
+          console.warn("Autoplay prevented, retrying...", error);
+          // Retry on user interaction as fallback
+          const startPlay = () => {
+            video.play().catch(() => {});
+            document.removeEventListener('click', startPlay);
+            document.removeEventListener('touchstart', startPlay);
+          };
+          document.addEventListener('click', startPlay);
+          document.addEventListener('touchstart', startPlay);
+        });
+      }
     };
 
-    // Try immediately on mount
-    tryPlay();
+    // If already loaded
+    if (video.readyState >= 3) {
+      playVideo();
+    } else {
+      video.addEventListener('canplay', playVideo);
+    }
 
-    // Also try when the video is visible via IntersectionObserver
+    // IntersectionObserver fallback
     const observer = new IntersectionObserver(
-      ([entry]) => { if (entry.isIntersecting) tryPlay(); },
+      ([entry]) => { if (entry.isIntersecting) playVideo(); },
       { threshold: 0.1 }
     );
     observer.observe(video);
 
-    return () => observer.disconnect();
+    return () => {
+      video.removeEventListener('canplay', playVideo);
+      observer.disconnect();
+    };
   }, []);
 
   // Sync Nafath Modal visibility with parent so they can hide bezel/frame
@@ -407,15 +424,15 @@ export const LoginPage = ({
         <section className="hidden md:flex flex-1 relative overflow-hidden bg-neutral-100" style={{ minWidth: '40%', minHeight: '85vh' }}>
           <video
             ref={videoRef}
+            src="/ad2.mp4"
             autoPlay
             loop
             muted
             playsInline
+            preload="auto"
             className="absolute inset-0 w-full h-full object-cover"
             style={{ display: 'block' }}
-          >
-            <source src="/ad2.mp4" type="video/mp4" />
-          </video>
+          />
           <div className="absolute inset-0 bg-gradient-to-t from-black/10 via-transparent to-transparent pointer-events-none" />
         </section>
       </div>

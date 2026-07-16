@@ -7,7 +7,7 @@ import { bothConsentsGiven, useConsentStore } from "@/store/useConsentStore";
 import TermsModal from "./TermsModal";
 
 /** Where the journey continues once consent is captured. */
-const NEXT_ROUTE = "/searching";
+const NEXT_ROUTE = "/advisor";
 
 /** Same count the advisor's questions carry — the backend requires all of them. */
 const TOTAL_QUESTIONS = REQUIRED_FIELDS.length;

@@ -632,12 +632,12 @@ export default function ConversationPage() {
                 {/* Option 1: Nafath */}
                 <div className="flex flex-col justify-between items-center p-6 bg-white border border-border rounded-3xl shadow-sm hover:shadow-md transition-shadow">
                   <div className="flex flex-col items-center text-center gap-3 mb-6">
-                    <div className="w-12 h-12 rounded-full bg-[#00897B]/10 flex items-center justify-center">
-                      <Smartphone className="w-6 h-6 text-[#00897B]" />
+                    <div className="w-12 h-12 rounded-full bg-[#00897B]/10 flex items-center justify-center p-2">
+                      <img src="/nafath.svg" alt="نفاذ" className="w-8 h-auto object-contain" />
                     </div>
                     <h3 className="text-lg font-bold text-navy">السحب التلقائي الآمن</h3>
                     <p className="text-xs text-text-secondary leading-relaxed">
-                      الربط المباشر مع الجهات الحكومية (نفاذ والتأمينات) لجلب الراتب والالتزامات تلقائياً.
+                      الربط المباشر مع الجهات الحكومية (سمة والتأمينات) لجلب الراتب والالتزامات تلقائياً.
                     </p>
                   </div>
                   <button

@@ -2,11 +2,15 @@
 
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
-import type { DashboardData } from "@shared/types";
+import { AnimatePresence } from "framer-motion";
+import type { AnalysisSummary, DashboardData } from "@shared/types";
 import { getDashboard } from "@/lib/api/dashboard";
+import { toast } from "@/lib/toast";
+import type { SimulationPreview } from "./finance";
 import HealthGauge from "./HealthGauge";
 import ApplicationsSection from "./ApplicationsSection";
 import PastAnalysesSection from "./PastAnalysesSection";
+import ScenarioDrawer from "./ScenarioDrawer";
 
 /* ------------------------------------------------------------------ */
 /* Loading skeleton — reserves the real layout so nothing jumps in     */
@@ -40,6 +44,19 @@ export default function DashboardScreen() {
   const [failed, setFailed] = useState(false);
   const [attempt, setAttempt] = useState(0);
 
+  /**
+   * Scenarios are lifted into LOCAL state (seeded from the fetch) so the drawer's
+   * "حفظ التعديلات" / "حفظ كمسار جديد" update every consumer — the list, the matrix
+   * and the drawer itself — in one place. TODO(backend): persist via PUT /analyses.
+   */
+  const [scenarios, setScenarios] = useState<AnalysisSummary[]>([]);
+  /** The scenario currently open in the quick-edit drawer, if any. */
+  const [editing, setEditing] = useState<AnalysisSummary | null>(null);
+  /** Live values the drawer pushes while sliders move; null = show real data. */
+  const [preview, setPreview] = useState<SimulationPreview | null>(null);
+  /** The inflation-adjusted projection switch (widget in the health card). */
+  const [inflationOn, setInflationOn] = useState(false);
+
   useEffect(() => {
     // No ref-guard: a StrictMode remount must be able to start a fresh load.
     let cancelled = false;
@@ -49,7 +66,9 @@ export default function DashboardScreen() {
     // this to TanStack Query once the API is live (caching + retries for free).
     getDashboard(controller.signal)
       .then((result) => {
-        if (!cancelled) setData(result);
+        if (cancelled) return;
+        setData(result);
+        setScenarios(result.pastAnalyses);
       })
       .catch((e: unknown) => {
         if (cancelled || (e instanceof DOMException && e.name === "AbortError")) return;
@@ -67,6 +86,27 @@ export default function DashboardScreen() {
     setData(null);
     setAttempt((n) => n + 1);
   }, []);
+
+  const openScenario = useCallback((a: AnalysisSummary) => setEditing(a), []);
+  const closeDrawer = useCallback(() => setEditing(null), []);
+
+  /** Override the edited scenario in place. */
+  const saveScenario = useCallback((updated: AnalysisSummary) => {
+    setScenarios((prev) => prev.map((s) => (s.id === updated.id ? updated : s)));
+    setEditing(null);
+    toast.success("حُفظت تعديلات السيناريو.");
+  }, []);
+
+  /** Keep the original and add the edited copy as a new path. */
+  const saveScenarioAsNew = useCallback((created: AnalysisSummary) => {
+    setScenarios((prev) => [created, ...prev]);
+    setEditing(null);
+    toast.success("حُفظ كمسار جديد ضمن تحليلاتك.");
+  }, []);
+
+  // The inflation example projects over the horizon the user is actually looking
+  // at: the scenario being edited, else the most recent one, else a decade.
+  const inflationHorizon = editing?.termYears ?? scenarios[0]?.termYears ?? 10;
 
   return (
     <div className="flex-1 w-full max-w-[1000px] mx-auto px-4 py-6 space-y-6">
@@ -116,7 +156,13 @@ export default function DashboardScreen() {
             {/* The indicator is derived from the user's latest analysis, so a brand-new
                 account genuinely has none — show that instead of inventing a score. */}
             {data.indicator ? (
-              <HealthGauge indicator={data.indicator} />
+              <HealthGauge
+                indicator={data.indicator}
+                preview={preview}
+                inflationOn={inflationOn}
+                onInflationToggle={setInflationOn}
+                inflationHorizonYears={inflationHorizon}
+              />
             ) : (
               <section className="bg-white rounded-[15px] border border-dashed border-border p-8 text-center">
                 <p className="text-sm font-semibold text-navy mb-1">لا يوجد مؤشر بعد</p>
@@ -136,10 +182,26 @@ export default function DashboardScreen() {
             <ApplicationsSection applications={data.applications} />
           </div>
           <div className="animate-fade-in-up anim-delay-2">
-            <PastAnalysesSection analyses={data.pastAnalyses} />
+            <PastAnalysesSection analyses={scenarios} onOpen={openScenario} />
           </div>
         </div>
       )}
+
+      {/* Quick-edit drawer — its sliders drive the gauge above through `preview`. */}
+      <AnimatePresence>
+        {editing && data && (
+          <ScenarioDrawer
+            key={editing.id}
+            scenario={editing}
+            currentDbr={data.indicator?.currentDbr ?? 0}
+            inflationOn={inflationOn}
+            onPreview={setPreview}
+            onSave={saveScenario}
+            onSaveAsNew={saveScenarioAsNew}
+            onClose={closeDrawer}
+          />
+        )}
+      </AnimatePresence>
     </div>
   );
 }

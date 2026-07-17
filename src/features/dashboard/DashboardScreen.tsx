@@ -43,6 +43,9 @@ function DashboardSkeleton() {
 
 export default function DashboardScreen() {
   const router = useRouter();
+  // Requests the user submitted from the offers page live in the store (the backend has no
+  // submission table yet and returns an empty list) — surface them alongside any server ones.
+  const submittedApplications = useAppStore((s) => s.applications);
   const [data, setData] = useState<DashboardData | null>(null);
   const [failed, setFailed] = useState(false);
   const [attempt, setAttempt] = useState(0);
@@ -215,7 +218,7 @@ export default function DashboardScreen() {
             )}
           </div>
           <div className="animate-fade-in-up anim-delay-1">
-            <ApplicationsSection applications={data.applications} />
+            <ApplicationsSection applications={[...submittedApplications, ...data.applications]} />
           </div>
           <div className="animate-fade-in-up anim-delay-2">
             <PastAnalysesSection analyses={scenarios} onOpen={openScenario} />

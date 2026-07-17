@@ -1,8 +1,35 @@
 "use client";
 
 import { create } from "zustand";
-import type { DataSource, ExtractedOffer, UserFinancialData } from "@shared/types";
+import type { BankApplication, DataSource, ExtractedOffer, UserFinancialData } from "@shared/types";
 import type { AnalysisRun } from "@/lib/api/analysis";
+
+/**
+ * Financing requests the user submitted from the offers page. The backend has no submission
+ * table yet (GET /dashboard returns an empty `applications` list — see DashboardService), so
+ * they are kept client-side and mirrored to localStorage: this survives the offers → dashboard
+ * navigation AND a page reload. TODO(backend): POST them to a real endpoint and read them back.
+ */
+const APPLICATIONS_KEY = "suraa_applications";
+
+function loadApplications(): BankApplication[] {
+  if (typeof window === "undefined") return [];
+  try {
+    const raw = window.localStorage.getItem(APPLICATIONS_KEY);
+    return raw ? (JSON.parse(raw) as BankApplication[]) : [];
+  } catch {
+    return [];
+  }
+}
+
+function saveApplications(list: BankApplication[]): void {
+  if (typeof window === "undefined") return;
+  try {
+    window.localStorage.setItem(APPLICATIONS_KEY, JSON.stringify(list));
+  } catch {
+    /* storage full / disabled — the in-memory copy still works for this session. */
+  }
+}
 
 /**
  * How the user chose to hand over their financial data at the chat gateway:
@@ -57,6 +84,9 @@ interface AppState {
    */
   runId: number;
 
+  /** Financing requests the user has submitted — shown on the dashboard. Survives resetAll. */
+  applications: BankApplication[];
+
   setStep: (step: 1 | 2 | 3) => void;
   setCurrentQuestion: (q: number) => void;
   setAnswer: <K extends keyof UserFinancialData>(field: K, value: UserFinancialData[K]) => void;
@@ -73,6 +103,8 @@ interface AppState {
   setOffer: (offer: ExtractedOffer | null) => void;
   setOfferMode: (v: boolean) => void;
   setOfferAnalysis: (a: AnalysisRun | null) => void;
+  /** Records a submitted financing request (most recent first) and persists it. */
+  addApplication: (application: BankApplication) => void;
   resetAll: () => void;
 }
 
@@ -97,6 +129,9 @@ const INITIAL = {
 
 export const useAppStore = create<AppState>((set) => ({
   ...INITIAL,
+  // NOT part of INITIAL: submitted applications are history and must outlive "بدء تحليل جديد"
+  // (resetAll spreads INITIAL, and zustand merges — a key absent from INITIAL is left untouched).
+  applications: loadApplications(),
 
   setStep: (step) => set({ currentStep: step }),
   setCurrentQuestion: (q) => set({ currentQuestion: q }),
@@ -114,6 +149,12 @@ export const useAppStore = create<AppState>((set) => ({
   setOffer: (offer) => set({ offer }),
   setOfferMode: (v) => set({ offerMode: v }),
   setOfferAnalysis: (a) => set({ offerAnalysis: a }),
+  addApplication: (application) =>
+    set((state) => {
+      const applications = [application, ...state.applications];
+      saveApplications(applications);
+      return { applications };
+    }),
   resetAll: () => set((state) => ({ ...INITIAL, runId: state.runId + 1 })),
 }));
 

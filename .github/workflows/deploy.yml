@@ -1,0 +1,50 @@
+name: Deploy to droplet
+
+# Auto-deploy the frontend to the droplet on every push to main, so "pushed to GitHub"
+# and "live on the site" can never drift apart again. Also runnable on demand from the
+# Actions tab (the "Run workflow" button).
+#
+# ONE-TIME SETUP — add these repository secrets:
+#   (GitHub → repo → Settings → Secrets and variables → Actions → New repository secret)
+#     DROPLET_HOST     the droplet IP or hostname            e.g. 164.92.x.x
+#     DROPLET_USER     the SSH user                          e.g. root  (or a deploy user)
+#     DROPLET_SSH_KEY  the PRIVATE key authorized on the droplet (full contents, incl. header)
+#     APP_DIR          absolute path to the app on the droplet   e.g. /var/www/Sarat-frontend
+#     PM2_NAME         the pm2 process name                  e.g. sarat-frontend
+#   Optional:
+#     APP_PORT         port the standalone server listens on (default 3000)
+#
+# The private key must correspond to a public key in the droplet user's
+# ~/.ssh/authorized_keys. Generate a dedicated one: `ssh-keygen -t ed25519 -f deploy_key`,
+# put deploy_key.pub in authorized_keys on the droplet, paste deploy_key into DROPLET_SSH_KEY.
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch: {}
+
+concurrency:
+  group: deploy-droplet
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Deploy over SSH
+        env:
+          APP_PORT: ${{ secrets.APP_PORT }}
+        run: |
+          set -euo pipefail
+          mkdir -p ~/.ssh
+          printf '%s\n' "${{ secrets.DROPLET_SSH_KEY }}" > ~/.ssh/deploy_key
+          chmod 600 ~/.ssh/deploy_key
+          ssh-keyscan -H "${{ secrets.DROPLET_HOST }}" >> ~/.ssh/known_hosts 2>/dev/null
+
+          ssh -i ~/.ssh/deploy_key -o StrictHostKeyChecking=accept-new \
+            "${{ secrets.DROPLET_USER }}@${{ secrets.DROPLET_HOST }}" \
+            "set -e; \
+             cd '${{ secrets.APP_DIR }}'; \
+             git fetch origin main; \
+             git reset --hard origin/main; \
+             BRANCH=main PM2_NAME='${{ secrets.PM2_NAME }}' PORT='${APP_PORT:-3000}' bash deploy.sh"

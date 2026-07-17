@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { useAppStore, completeInput } from "@/store/useAppStore";
 import { getOffers } from "@/lib/api/offers";
+import AssistantPanel from "@/components/AssistantPanel";
 import { runAnalysis } from "@/lib/api/analysis";
 import { ApiError } from "@/lib/api/client";
 import StatusBadge from "./StatusBadge";
@@ -40,7 +41,7 @@ const SORT_OPTIONS = [
 ] as const;
 
 export default function OffersPage() {
-  const { answers, selectedOffer, setSelectedOffer, sortBy, setSortBy, setStep, setAnalysis } =
+  const { answers, selectedOffer, setSelectedOffer, sortBy, setSortBy, setStep, setAnalysis, offer } =
     useAppStore();
 
   const [offers, setOffers] = useState<FinancingOffer[] | null>(null);
@@ -109,6 +110,19 @@ export default function OffersPage() {
   return (
     <div className="flex-1 w-full relative bg-[#faf8f5]">
       <PageBackdrop animated={false} />
+
+      {/* Context-aware voice assistant — compares the offers on screen objectively. It reads the
+          client's data and the displayed offers fresh at ask-time; it never pushes a provider. */}
+      <AssistantPanel
+        page="offers"
+        getContext={() => ({
+          financials: input ?? answers,
+          offers: offers ?? null,
+          analysisInput: input ?? null,
+          heldOffer: offer ?? null,
+        })}
+      />
+
 
       <div className="relative z-10 max-w-[1000px] mx-auto w-full px-4 py-6 space-y-6">
         <header className="animate-fade-in-up">

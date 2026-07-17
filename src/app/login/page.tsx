@@ -21,9 +21,10 @@ export default function LoginRoute() {
     useAppStore.getState().resetAll();
     useConsentStore.getState().reset();
 
-    // Each identity gets its own path: a first-ever verify (signup) starts at the
-    // consent/onboarding screen; a returning user goes straight to the advisor.
-    router.push(isNewUser ? "/consent" : "/advisor");
+    // Each identity gets its own path: a first-ever verify (signup) has never accepted
+    // the الإقرارات, so it starts at the consent screen; a returning user (who accepted
+    // them on signup) goes straight to their dashboard.
+    router.push(isNewUser ? "/consent" : "/dashboard");
   };
 
   return (

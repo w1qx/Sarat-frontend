@@ -10,8 +10,11 @@ import { NextResponse } from "next/server";
  * OpenAI only allows audio output with `stream: true`, and streamed audio only as raw
  * `pcm16` — so this route consumes the whole SSE stream, stitches the PCM chunks into a
  * playable WAV (24 kHz mono, the model's output rate), and hands the client one flat JSON:
- * `{ text, audio, toolArgs }` — transcript, base64 WAV, and the arguments of a
- * `submit_answers` tool call if the agent made one.
+ * `{ text, audio, toolName, toolArgs }` — transcript, base64 WAV, and the name + arguments of
+ * the agent's tool call if it made one. Two tools exist: `record_answer` (called per answer as
+ * the conversation progresses, so partial progress is saved and stays in sync with the text
+ * chat) and `submit_answers` (called once at the end). If a turn somehow carries both, the
+ * final `submit_answers` wins.
  */
 
 const OPENROUTER_URL = "https://openrouter.ai/api/v1/chat/completions";
@@ -92,10 +95,11 @@ export async function POST(req: Request) {
 
   let content = "";
   let transcript = "";
-  let toolArgs = "";
-  let toolName = "";
   let upstreamError: string | null = null;
   const pcm: Buffer[] = [];
+  // Tool-call deltas stream in fragments keyed by index; collect each call's name + arguments
+  // separately so two calls in one turn never have their argument JSON concatenated together.
+  const toolCalls: Record<number, { name: string; args: string }> = {};
 
   const reader = upstream.body.getReader();
   const decoder = new TextDecoder();
@@ -128,19 +132,29 @@ export async function POST(req: Request) {
       if (delta.audio?.transcript) transcript += delta.audio.transcript;
       if (delta.audio?.data) pcm.push(Buffer.from(delta.audio.data, "base64"));
       for (const call of delta.tool_calls ?? []) {
-        if (call.function?.name) toolName = call.function.name;
-        if (call.function?.arguments) toolArgs += call.function.arguments;
+        const idx = call.index ?? 0;
+        (toolCalls[idx] ??= { name: "", args: "" });
+        if (call.function?.name) toolCalls[idx].name = call.function.name;
+        if (call.function?.arguments) toolCalls[idx].args += call.function.arguments;
       }
     }
   }
 
-  if (upstreamError && !transcript && !content && !toolArgs) {
+  // Prefer a completed submission; otherwise take the first recognised tool call.
+  const calls = Object.values(toolCalls).filter((c) => c.name && c.args);
+  const chosen =
+    calls.find((c) => c.name === "submit_answers") ??
+    calls.find((c) => c.name === "record_answer") ??
+    null;
+
+  if (upstreamError && !transcript && !content && !chosen) {
     return NextResponse.json({ error: upstreamError }, { status: 502 });
   }
 
   return NextResponse.json({
     text: transcript || content,
     audio: pcm.length > 0 ? wavFromPcm(Buffer.concat(pcm), OUTPUT_SAMPLE_RATE).toString("base64") : null,
-    toolArgs: toolName === "submit_answers" && toolArgs ? toolArgs : null,
+    toolName: chosen?.name ?? null,
+    toolArgs: chosen?.args ?? null,
   });
 }

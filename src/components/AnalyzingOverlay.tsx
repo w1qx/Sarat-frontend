@@ -33,7 +33,8 @@ const FIELD_LABELS: Record<string, string> = {
 };
 
 export default function AnalyzingOverlay() {
-  const { answers, setAnalysis, setIsAnalyzing, setStep, setReviewMode } = useAppStore();
+  const { answers, offer, setAnalysis, setOfferAnalysis, setIsAnalyzing, setStep, setReviewMode } =
+    useAppStore();
   const [activeStep, setActiveStep] = useState(0);
   const [error, setError] = useState<string | null>(null);
   /** The engine refused to analyse (e.g. expenses already exceed income) — not an error. */
@@ -60,10 +61,14 @@ export default function AnalyzingOverlay() {
     let cancelled = false;
     const startedAt = Date.now();
 
-    // No apr here: the user has no offer yet, so the engine amortizes at its indicative rate
-    // and flags it as such. The analysis page lets them re-run on a real rate.
-    runAnalysis(input, undefined, controller.signal)
-      .then(async (run) => {
+    // The main run is the indicative one (no apr) — the engine amortizes at its reference rate
+    // and flags it as such. When the user brought a bank offer, we ALSO run the analysis at the
+    // offer's real rate, on the same inputs, so the analysis page can show the two side by side.
+    Promise.all([
+      runAnalysis(input, undefined, controller.signal),
+      offer ? runAnalysis(input, offer.apr, controller.signal) : Promise.resolve(null),
+    ])
+      .then(async ([run, offerRun]) => {
         if (cancelled) return;
         const elapsed = Date.now() - startedAt;
         if (elapsed < MIN_VISIBLE_MS) {
@@ -73,6 +78,7 @@ export default function AnalyzingOverlay() {
 
         setActiveStep(steps.length);
         setAnalysis(run);
+        setOfferAnalysis(offerRun);
         setIsAnalyzing(false);
         setStep(2);
       })
@@ -104,7 +110,7 @@ export default function AnalyzingOverlay() {
       cancelled = true;
       controller.abort();
     };
-  }, [answers, setAnalysis, setIsAnalyzing, setStep, setReviewMode]);
+  }, [answers, offer, setAnalysis, setOfferAnalysis, setIsAnalyzing, setStep, setReviewMode]);
 
   if (blocked) {
     return (

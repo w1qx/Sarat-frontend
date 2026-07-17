@@ -60,7 +60,17 @@ interface VoiceMessage {
  * the two flows can never drift apart: field names, Arabic wording and the allowed enum
  * values all come from the backend.
  */
-function buildSystemPrompt(questions: ScopedQuestion[]): string {
+/** What the text chat has ALREADY collected, so voice can continue instead of restarting. */
+interface VoiceHandoff {
+  /** Fields already answered in the chat (field → the stored value), in question order. */
+  collected: { field: keyof UserFinancialData; value: unknown }[];
+  /** The offer-gate decision if already made in the chat (null = not asked yet). */
+  hasBankOffer: boolean | null;
+  /** Whether an offer (rate) is already on file from the chat. */
+  hasOffer: boolean;
+}
+
+function buildSystemPrompt(questions: ScopedQuestion[], handoff: VoiceHandoff): string {
   const lines = questions.map((q, i) => {
     const opts = q.quickReplies?.map((r) => `${r.value}=${r.ar}`).join("، ");
     if (opts) return `${i + 1}. (${q.field}) ${q.ar} — الخيارات: ${opts}`;
@@ -69,11 +79,50 @@ function buildSystemPrompt(questions: ScopedQuestion[]): string {
       b ? ` بين ${b.min} و${b.max}` : ""
     }`;
   });
+
+  const answeredFields = new Set(handoff.collected.map((c) => c.field));
+  const remaining = questions.filter((q) => !answeredFields.has(q.field));
+  const hasProgress = handoff.collected.length > 0 || handoff.hasBankOffer !== null;
+
+  // The already-collected answers, so the agent treats them as confirmed and never re-asks.
+  const collectedBlock: string[] = handoff.collected.length
+    ? [
+        "الإجابات التي جمعها المستخدم مسبقًا عبر المحادثة الكتابية — اعتبرها مؤكدة، لا تُعِد سؤالها إطلاقًا، وأدرجها كما هي في submit_answers:",
+        ...handoff.collected.map((c) => `- (${String(c.field)}) = ${JSON.stringify(c.value)}`),
+      ]
+    : [];
+
+  // The offer gate: skip it entirely if the chat already decided it.
+  const offerBlock: string[] =
+    handoff.hasBankOffer === null
+      ? [
+          "سؤال العرض (يُطرح أولاً قبل أي سؤال آخر ما لم يكن محسومًا):",
+          "- أول سؤال: «هل لديك عرض تمويلي من بنك آخر تودّ أن أحلّله وأقارنه بالمرجع؟» وسجّل الإجابة في hasBankOffer (نعم=true، لا=false).",
+          "- إذا نعم: اسأل مباشرةً عن نسبة الربح السنوية في العرض كنسبة مئوية وسجّلها في offerAprPercent، ثم تابع بقية الأسئلة. لا يمكن رفع ملف بالصوت، فاكتفِ بالنسبة المنطوقة.",
+          "- إذا لا: انتقل لسؤال الهدف وبقية الأسئلة، واترك offerAprPercent فارغة.",
+        ]
+      : [
+          `قرار العرض محسوم مسبقًا من المحادثة الكتابية: hasBankOffer=${handoff.hasBankOffer}. لا تُعِد سؤال العرض إطلاقًا، وأعِد القيمة نفسها في submit_answers.`,
+          handoff.hasBankOffer && handoff.hasOffer
+            ? "وقد قدّم المستخدم نسبة العرض مسبقًا؛ لا تسأل عنها ولا ترسل offerAprPercent."
+            : handoff.hasBankOffer
+              ? "لكن نسبة العرض غير معروفة بعد؛ اسألها مرة واحدة وسجّلها في offerAprPercent."
+              : "لا تسأل عن نسبة العرض، واترك offerAprPercent فارغة.",
+        ];
+
+  const greetingRule = hasProgress
+    ? `- المستخدم بدأ الإجابة كتابيًا ثم انتقل للصوت. رحّب بجملة قصيرة مثل «تمام، نكمل من وين وقفنا» ثم اطرح مباشرةً أول سؤال غير مُجاب${
+        remaining[0] ? ` وهو: ${remaining[0].ar}` : ""
+      } — لا تبدأ من أول سؤال، ولا تُعِد ما أُجيب عنه.`
+    : "- ابدأ الترحيب بـ«هلا والله» بجملة واحدة ثم اطرح السؤال الأول مباشرة.";
+
   return [
     'أنت "سراة"، مساعد صوتي مالي سعودي بشخصية دافئة هادئة وواثقة — مهني كموظف علاقات عملاء محترف، لكن قريب من الناس ومطمئن. مهمتك جمع إجابات المستخدم على الأسئلة التالية بنفس ترتيبها، سؤالًا واحدًا في كل رسالة:',
     ...lines,
+    ...collectedBlock,
+    ...offerBlock,
     "قواعد صارمة:",
-    "- ابدأ الترحيب بـ«هلا والله» بجملة واحدة ثم اطرح السؤال الأول مباشرة.",
+    greetingRule,
     "- استخدم كلمات سعودية لطيفة بشكل عفوي وغير متكلف في بعض ردودك، مثل: «أبشر»، «طال عمرك»، «تمام».",
     "- لا تقرأ نص السؤال حرفيًا كأنك تقرأ من كتاب؛ صِغه بأسلوبك في جملة محادثة طبيعية قصيرة، واذكر الخيارات عفويًا ضمن الكلام عند الحاجة.",
     "- اطرح سؤالًا واحدًا فقط في كل رسالة، ولا تخرج عن هذه الأسئلة ولا تقدّم نصائح أو تحليلًا.",
@@ -82,8 +131,8 @@ function buildSystemPrompt(questions: ScopedQuestion[]): string {
     "- الحقول الرقمية: المستخدم يتحدث، فحوّل الأرقام المنطوقة بالكلمات إلى رقم صحيح بنفسك (مثال: «مئة وخمسون ألف ريال» = 150000)، ولا تطلب الإعادة إلا إذا تعذّر فهم الرقم إطلاقًا.",
     "- التزم بالحدود المذكورة أمام كل سؤال رقمي: إذا أعطى المستخدم قيمة خارجها (مثل 17 مليارًا لمبلغ التمويل) فلا تقبلها أبدًا؛ أخبره بلطف بالمدى المسموح واطلب قيمة ضمنه.",
     "- حقول الخيارات: طابق كلام المستخدم مع أقرب خيار، واستخدم في النتيجة القيمة الإنجليزية (ما قبل علامة =).",
-    "- لا تستدعِ الأداة submit_answers إلا بعد حصولك على إجابة صريحة من المستخدم لكل حقل من الحقول أعلاه.",
-    "- عند اكتمال جميع الإجابات: اشكر المستخدم بجملة واحدة وأخبره أنه سينتقل الآن لمراجعة إجاباته، ثم استدعِ الأداة submit_answers بجميع القيم المجمعة.",
+    "- لا تستدعِ الأداة submit_answers إلا بعد حصولك على إجابة صريحة من المستخدم لكل حقل من الحقول أعلاه، وعلى hasBankOffer (وعلى offerAprPercent إذا كان لديه عرض).",
+    "- عند اكتمال جميع الإجابات: اشكر المستخدم بجملة واحدة وأخبره أنه سينتقل الآن لمراجعة إجاباته، ثم استدعِ الأداة submit_answers بجميع القيم المجمعة (بما فيها hasBankOffer وofferAprPercent إن وُجد).",
   ].join("\n");
 }
 
@@ -101,6 +150,17 @@ function buildSubmitTool(questions: ScopedQuestion[]) {
           ...(b ? { minimum: b.min, maximum: b.max } : {}),
         };
   }
+  // The bank-offer gate + its rate ride along on the same submission.
+  properties["hasBankOffer"] = {
+    type: "boolean",
+    description: "هل لدى المستخدم عرض تمويلي من بنك آخر يريد تحليله؟",
+  };
+  properties["offerAprPercent"] = {
+    type: "number",
+    description: "نسبة الربح السنوية في عرض البنك كنسبة مئوية (مثال 7.9). فقط إذا hasBankOffer=true.",
+    minimum: 0.1,
+    maximum: 50,
+  };
   return {
     type: "function",
     function: {
@@ -109,14 +169,23 @@ function buildSubmitTool(questions: ScopedQuestion[]) {
       parameters: {
         type: "object",
         properties,
-        required: questions.map((q) => q.field),
+        required: [...questions.map((q) => q.field), "hasBankOffer"],
         additionalProperties: false,
       },
     },
   };
 }
 
-export default function AiOrbDrawer({ questions }: { questions: ScopedQuestion[] | null }) {
+
+export default function AiOrbDrawer({
+  questions,
+  onSync,
+}: {
+  questions: ScopedQuestion[] | null;
+  /** Called whenever voice writes progress to the store (per answer, and on close), so the
+      text chat can re-position itself to continue exactly where the voice left off. */
+  onSync?: () => void;
+}) {
   const [expanded, setExpanded] = useState(false);
   const [closing, setClosing] = useState(false);
   const [phase, setPhase] = useState<AgentState>(null);
@@ -130,7 +199,7 @@ export default function AiOrbDrawer({ questions }: { questions: ScopedQuestion[]
   const abortRef = useRef<AbortController | null>(null);
   const closeTimer = useRef<number | null>(null);
 
-  const { setAnswer, setReviewMode } = useAppStore();
+  const { setAnswer, setReviewMode, setHasBankOffer, setOffer } = useAppStore();
 
   const stopPlayback = useCallback(() => {
     if (audioRef.current) {
@@ -149,6 +218,8 @@ export default function AiOrbDrawer({ questions }: { questions: ScopedQuestion[]
 
   // Play the fade-out, THEN unmount — so closing is animated, not an instant cut.
   const collapse = useCallback(() => {
+    // Let the text chat re-position onto whatever voice collected before it disappears.
+    onSync?.();
     teardown();
     setPhase(null);
     setClosing(true);
@@ -157,7 +228,7 @@ export default function AiOrbDrawer({ questions }: { questions: ScopedQuestion[]
       setExpanded(false);
       setClosing(false);
     }, CLOSE_MS);
-  }, [teardown]);
+  }, [teardown, onSync]);
 
   /**
    * Hands-free take: opens the mic straight away; the recorder's voice-activity detector
@@ -227,10 +298,17 @@ export default function AiOrbDrawer({ questions }: { questions: ScopedQuestion[]
         return false;
       }
 
+      const store = useAppStore.getState();
       const writes: { field: keyof UserFinancialData; value: string | number }[] = [];
       for (const q of questions) {
         const v = parsed[q.field];
-        if (v === undefined || v === null) return false;
+        if (v === undefined || v === null) {
+          // The agent didn't return this field — if the text chat already collected it, keep
+          // that value (voice is CONTINUING the same session, not a fresh one). Only a field
+          // that is neither submitted nor already stored is a genuinely incomplete answer.
+          if (store.answers[q.field] !== undefined && store.answers[q.field] !== null) continue;
+          return false;
+        }
         if (q.quickReplies) {
           const match = q.quickReplies.find((r) => r.value === String(v) || r.ar === String(v));
           if (!match) return false;
@@ -247,9 +325,26 @@ export default function AiOrbDrawer({ questions }: { questions: ScopedQuestion[]
 
       // All fields validated — only now touch the store, so a bad payload changes nothing.
       for (const w of writes) setAnswer(w.field, w.value as never);
+
+      // The bank-offer gate + rate. If the chat already decided it (gate answered / offer
+      // uploaded), PRESERVE that — voice must not overwrite a file-uploaded offer with a blank.
+      if (store.hasBankOffer === null) {
+        const hasOffer = parsed.hasBankOffer === true;
+        setHasBankOffer(hasOffer);
+        if (hasOffer) {
+          const pct = Number(parsed.offerAprPercent);
+          setOffer(Number.isFinite(pct) && pct >= 0.1 && pct <= 50 ? { apr: pct / 100, source: "manual" } : null);
+        } else {
+          setOffer(null);
+        }
+      } else if (store.hasBankOffer === true && !store.offer) {
+        // Gate was "yes" in the chat but no rate yet — accept one spoken via voice.
+        const pct = Number(parsed.offerAprPercent);
+        if (Number.isFinite(pct) && pct >= 0.1 && pct <= 50) setOffer({ apr: pct / 100, source: "manual" });
+      }
       return true;
     },
-    [questions, setAnswer],
+    [questions, setAnswer, setHasBankOffer, setOffer],
   );
 
   /** One turn: send the history, handle the reply (question, retry, or final submission). */
@@ -259,7 +354,7 @@ export default function AiOrbDrawer({ questions }: { questions: ScopedQuestion[]
     const controller = new AbortController();
     abortRef.current = controller;
 
-    let reply: { text: string; audio: string | null; toolArgs: string | null };
+    let reply: { text: string; audio: string | null; toolName: string | null; toolArgs: string | null };
     try {
       const res = await fetch("/api/voice", {
         method: "POST",
@@ -272,7 +367,12 @@ export default function AiOrbDrawer({ questions }: { questions: ScopedQuestion[]
       });
       const body = await res.json();
       if (!res.ok) throw new Error(body?.error ?? `HTTP ${res.status}`);
-      reply = { text: body.text ?? "", audio: body.audio ?? null, toolArgs: body.toolArgs ?? null };
+      reply = {
+        text: body.text ?? "",
+        audio: body.audio ?? null,
+        toolName: body.toolName ?? null,
+        toolArgs: body.toolArgs ?? null,
+      };
     } catch (e) {
       if (controller.signal.aborted) return;
       toast.error("تعذّر الاتصال بالمساعد الصوتي. حاول مجددًا.");
@@ -289,7 +389,7 @@ export default function AiOrbDrawer({ questions }: { questions: ScopedQuestion[]
       historyRef.current = [...historyRef.current, { role: "assistant", content: reply.text }];
     }
 
-    if (reply.toolArgs && applyResult(reply.toolArgs)) {
+    if (reply.toolName === "submit_answers" && reply.toolArgs && applyResult(reply.toolArgs)) {
       // Let the farewell (if any) play, then land on review — the chat's own next step.
       speak(reply.text, reply.audio, () => {
         collapse();
@@ -298,18 +398,41 @@ export default function AiOrbDrawer({ questions }: { questions: ScopedQuestion[]
       });
       return;
     }
-    if (reply.toolArgs) toast.error("لم أستطع قراءة بعض الإجابات — لنُكمل المحادثة.");
+    if (reply.toolName === "submit_answers" && reply.toolArgs) {
+      toast.error("لم أستطع قراءة بعض الإجابات — لنُكمل المحادثة.");
+    }
 
     speak(reply.text, reply.audio);
   }, [questions, applyResult, collapse, setReviewMode, speak]);
 
-  /** First turn: the policy + a kick-off message; the agent greets and asks question 1. */
+  /**
+   * First turn: the policy + a kick-off message. The prompt is built from the CURRENT store, so
+   * if the user already answered some questions in the text chat, voice continues from the next
+   * unanswered one instead of restarting — the two flows share the same answers.
+   */
   const begin = useCallback(() => {
     if (startedRef.current || !questions || questions.length === 0) return;
     startedRef.current = true;
+
+    const state = useAppStore.getState();
+    const collected = questions
+      .filter((q) => state.answers[q.field] !== undefined && state.answers[q.field] !== null)
+      .map((q) => ({ field: q.field, value: state.answers[q.field] }));
+    const handoff: VoiceHandoff = {
+      collected,
+      hasBankOffer: state.hasBankOffer,
+      hasOffer: Boolean(state.offer),
+    };
+    const resuming = collected.length > 0 || state.hasBankOffer !== null;
+
     historyRef.current = [
-      { role: "system", content: buildSystemPrompt(questions) },
-      { role: "user", content: "ابدأ المحادثة الآن." },
+      { role: "system", content: buildSystemPrompt(questions, handoff) },
+      {
+        role: "user",
+        content: resuming
+          ? "أكمل من حيث توقف المستخدم في المحادثة الكتابية دون إعادة الأسئلة المُجابة."
+          : "ابدأ المحادثة الآن.",
+      },
     ];
     void sendTurn();
   }, [questions, sendTurn]);

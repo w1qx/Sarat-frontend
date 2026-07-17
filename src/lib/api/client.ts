@@ -111,6 +111,8 @@ interface RequestOptions {
    * bypassing JSON encoding — used for the PDF statement upload.
    */
   rawBody?: Blob;
+  /** Extra request headers merged over the defaults (e.g. the file name on a raw upload). */
+  headers?: Record<string, string>;
   /** Internal: prevents an infinite refresh loop. */
   _retried?: boolean;
 }
@@ -166,10 +168,11 @@ async function refreshSession(): Promise<boolean> {
 }
 
 export async function request<T>(path: string, options: RequestOptions = {}): Promise<T> {
-  const { method = "GET", body, signal, auth = false, rawBody, _retried = false } = options;
+  const { method = "GET", body, signal, auth = false, rawBody, headers: extraHeaders, _retried = false } = options;
 
   const headers: Record<string, string> = {
     "Content-Type": rawBody ? rawBody.type || "application/octet-stream" : "application/json",
+    ...extraHeaders,
   };
   if (auth) {
     const token = getAccessToken();

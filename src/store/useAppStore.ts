@@ -1,8 +1,16 @@
 "use client";
 
 import { create } from "zustand";
-import type { UserFinancialData } from "@shared/types";
+import type { DataSource, ExtractedOffer, UserFinancialData } from "@shared/types";
 import type { AnalysisRun } from "@/lib/api/analysis";
+
+/**
+ * How the user chose to hand over their financial data at the chat gateway:
+ *  - "nafath" — identity verified via نفاذ, figures pulled live from GOSI/SIMAH (links ON).
+ *  - "upload" — a SIMAH-report PDF was uploaded; every live link (SAMA/SIMAH/GOSI) is OFF
+ *    for this run and the figures carry the "من الملف المرفق" provenance instead.
+ */
+export type DataMethod = "nafath" | "upload";
 
 /**
  * The advisor flow's state.
@@ -24,6 +32,25 @@ interface AppState {
   chatStarted: boolean;
   reviewMode: boolean;
   sortBy: string;
+  /** null until the user picks a gateway path; drives the SAMA/SIMAH/GOSI link indicators. */
+  dataMethod: DataMethod | null;
+  /** Source of each auto-filled field (gosi/simah/file), so every screen badges it the same. */
+  pulledProvenance: Partial<Record<keyof UserFinancialData, DataSource>>;
+
+  /**
+   * The "do you have a bank offer to analyse?" gate, asked right after the goal.
+   * null = not asked yet · true = yes (collect the offer at the end) · false = no (skip it).
+   */
+  hasBankOffer: boolean | null;
+  /** The user's own bank offer (uploaded or typed), once provided. Drives the comparison. */
+  offer: ExtractedOffer | null;
+  /**
+   * Launched from the dashboard's "تحليل عرض من أحد البنوك" — presets the gate to yes and
+   * skips asking it, so the flow goes straight to gathering info then the offer step.
+   */
+  offerMode: boolean;
+  /** The analysis re-run at the offer's real rate — compared against the indicative one. */
+  offerAnalysis: AnalysisRun | null;
   /**
    * Bumped by `resetAll`. The advisor keys the conversation on it, so "بدء تحليل جديد" remounts
    * the chat and drops its local message list — the store alone can't clear that.
@@ -39,6 +66,13 @@ interface AppState {
   setChatStarted: (v: boolean) => void;
   setReviewMode: (v: boolean) => void;
   setSortBy: (v: string) => void;
+  setDataMethod: (m: DataMethod | null) => void;
+  /** Merges (does not replace) so a later pull never erases an earlier field's source. */
+  mergePulledProvenance: (p: Partial<Record<keyof UserFinancialData, DataSource>>) => void;
+  setHasBankOffer: (v: boolean | null) => void;
+  setOffer: (offer: ExtractedOffer | null) => void;
+  setOfferMode: (v: boolean) => void;
+  setOfferAnalysis: (a: AnalysisRun | null) => void;
   resetAll: () => void;
 }
 
@@ -52,6 +86,12 @@ const INITIAL = {
   chatStarted: false,
   reviewMode: false,
   sortBy: "compatibility",
+  dataMethod: null as DataMethod | null,
+  pulledProvenance: {} as Partial<Record<keyof UserFinancialData, DataSource>>,
+  hasBankOffer: null as boolean | null,
+  offer: null as ExtractedOffer | null,
+  offerMode: false,
+  offerAnalysis: null as AnalysisRun | null,
   runId: 0,
 };
 
@@ -67,6 +107,13 @@ export const useAppStore = create<AppState>((set) => ({
   setChatStarted: (v) => set({ chatStarted: v }),
   setReviewMode: (v) => set({ reviewMode: v }),
   setSortBy: (v) => set({ sortBy: v }),
+  setDataMethod: (m) => set({ dataMethod: m }),
+  mergePulledProvenance: (p) =>
+    set((state) => ({ pulledProvenance: { ...state.pulledProvenance, ...p } })),
+  setHasBankOffer: (v) => set({ hasBankOffer: v }),
+  setOffer: (offer) => set({ offer }),
+  setOfferMode: (v) => set({ offerMode: v }),
+  setOfferAnalysis: (a) => set({ offerAnalysis: a }),
   resetAll: () => set((state) => ({ ...INITIAL, runId: state.runId + 1 })),
 }));
 

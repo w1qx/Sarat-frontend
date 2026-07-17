@@ -4,7 +4,9 @@ import type { DataSource } from "@shared/types";
 
 /**
  * Says where a figure came from: "مُدخل يدوياً" (the user typed it), "موثّق من سمة" (verified
- * against their SIMAH credit report), or "موثّق من التأمينات" (verified from their GOSI record).
+ * against their SIMAH credit report), "موثّق من التأمينات" (verified from their GOSI record),
+ * or "من الملف المرفق" (extracted from an uploaded document — NOT bureau-verified, so it never
+ * carries the verification shield).
  *
  * Never colour alone — every state ships an icon AND a label, so the distinction survives
  * greyscale, colour-blindness, and the app's no-green/no-red status palette.
@@ -29,6 +31,13 @@ const ShieldCheckIcon = (
   </svg>
 );
 
+const FileIcon = (
+  <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+    <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" />
+    <polyline points="14 2 14 8 20 8" />
+  </svg>
+);
+
 export default function DataSourceBadge({ source, size = "sm", className = "" }: DataSourceBadgeProps) {
   // GOSI and SIMAH are both verified sources; only "manual" is user-typed. "safe" (teal) reads as
   // trusted/official in this palette — never green.
@@ -44,7 +53,17 @@ export default function DataSourceBadge({ source, size = "sm", className = "" }:
       ? { label: "موثّق من سمة", ...VERIFIED }
       : source === "gosi"
         ? { label: "موثّق من التأمينات", ...VERIFIED }
-        : {
+        : source === "file"
+          ? {
+              // Extracted from an uploaded document — deliberately WITHOUT the shield: no live
+              // SIMAH/GOSI link vouched for it, so it must not read as bureau-verified.
+              label: "من الملف المرفق",
+              bg: "bg-navy/5",
+              text: "text-navy",
+              border: "border-navy/15",
+              icon: FileIcon,
+            }
+          : {
             label: "مُدخل يدوياً",
             bg: "bg-warm-bg",
             text: "text-text-secondary",

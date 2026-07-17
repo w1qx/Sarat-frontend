@@ -22,8 +22,7 @@
 import "./AiOrbDrawer.css";
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { AssistantContext, AssistantPage } from "@shared/types";
-import { askAssistant } from "@/lib/api/assistant";
-import { ApiError } from "@/lib/api/client";
+import { buildAssistantSystemPrompt } from "@/lib/assistant-prompt";
 import { toast } from "@/lib/toast";
 import { VoiceRecorder } from "@/lib/voice-recorder";
 import { Logo } from "@/components/ui/logo";
@@ -35,6 +34,22 @@ interface Turn {
   question: string;
   answer: string;
 }
+
+/**
+ * OpenAI-style messages forwarded verbatim to /api/voice (OpenRouter `openai/gpt-audio`) — the
+ * SAME pipeline and key the chat voice uses. User turns carry the recorded WAV (real STT) or the
+ * typed text; assistant turns are kept as their transcript so follow-ups stay small.
+ */
+type VoicePart =
+  | { type: "text"; text: string }
+  | { type: "input_audio"; input_audio: { data: string; format: "wav" } };
+interface VoiceMessage {
+  role: "system" | "user" | "assistant";
+  content: string | VoicePart[];
+}
+
+/** Cap the replayed history so a follow-up request never balloons with old audio clips. */
+const MAX_HISTORY_MESSAGES = 6;
 
 const PHASE_LABEL: Record<Phase, string> = {
   idle: "اضغط زر التحدث واسأل، أو اكتب سؤالك",
@@ -79,7 +94,7 @@ export default function AssistantPanel({
   /** When true, the panel shows the embedded orb and runs a hands-free spoken conversation. */
   const [voiceMode, setVoiceMode] = useState(false);
 
-  const sessionIdRef = useRef<string | undefined>(undefined);
+  const historyRef = useRef<VoiceMessage[]>([]);
   const recorderRef = useRef<VoiceRecorder | null>(null);
   const audioRef = useRef<HTMLAudioElement | null>(null);
   const abortRef = useRef<AbortController | null>(null);
@@ -139,33 +154,47 @@ export default function AssistantPanel({
     el.play().catch(done); // autoplay may be blocked — the text answer still carries the turn
   }, []);
 
-  /** The one network path: send a spoken or typed question with the live on-screen context. */
+  /**
+   * The one network path: OpenRouter `openai/gpt-audio` via /api/voice (same key as the chat
+   * voice). The system prompt is rebuilt from getContext() on EVERY turn, so the answer always
+   * reflects exactly what's on the screen right now — real STT for spoken questions, real spoken
+   * answer back, grounded in the page's own figures.
+   */
   const ask = useCallback(
-    async (payload: { question?: string; audioBase64?: string; audioMimeType?: string }) => {
+    async (payload: { question?: string; audioBase64?: string }) => {
       stopPlayback();
       setPhase("processing");
       const controller = new AbortController();
       abortRef.current = controller;
+
+      const userMsg: VoiceMessage = payload.audioBase64
+        ? { role: "user", content: [{ type: "input_audio", input_audio: { data: payload.audioBase64, format: "wav" } }] }
+        : { role: "user", content: payload.question ?? "" };
+      const system: VoiceMessage = { role: "system", content: buildAssistantSystemPrompt(page, getContext()) };
+      const messages = [system, ...historyRef.current, userMsg];
+
       try {
-        const res = await askAssistant(
-          {
-            page,
-            question: payload.question,
-            audioBase64: payload.audioBase64,
-            audioMimeType: payload.audioMimeType,
-            context: getContext(),
-            sessionId: sessionIdRef.current,
-          },
-          controller.signal,
-        );
-        sessionIdRef.current = res.sessionId;
-        setTurns((t) => [...t, { question: res.question, answer: res.answer }]);
-        playAnswer(res.audioBase64, res.audioMimeType);
+        const res = await fetch("/api/voice", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ messages }),
+          signal: controller.signal,
+        });
+        const body = await res.json();
+        if (!res.ok) throw new Error(body?.error ?? `HTTP ${res.status}`);
+
+        const answer = (body.text ?? "").trim();
+        const audio: string | null = body.audio ?? null;
+
+        // Keep the exchange as short-term memory (assistant kept as text; capped).
+        const assistantMsg: VoiceMessage = { role: "assistant", content: answer };
+        historyRef.current = [...historyRef.current, userMsg, assistantMsg].slice(-MAX_HISTORY_MESSAGES);
+        setTurns((t) => [...t, { question: payload.question ?? "🎤 سؤال صوتي", answer }]);
+        playAnswer(audio, "audio/wav");
       } catch (err) {
         if (controller.signal.aborted) return;
-        const msg =
-          err instanceof ApiError ? err.message : "تعذّر الوصول إلى المساعد. حاول مرة أخرى.";
-        toast.error("تعذّر تنفيذ الطلب", msg);
+        console.error("assistant voice turn failed:", err);
+        toast.error("تعذّر الوصول إلى المساعد الصوتي", "تحقّق من الاتصال وحاول مرة أخرى.");
         setPhase("idle");
       } finally {
         if (abortRef.current === controller) abortRef.current = null;
@@ -184,7 +213,7 @@ export default function AssistantPanel({
       setPhase("idle");
       return;
     }
-    void ask({ audioBase64: b64, audioMimeType: "audio/wav" });
+    void ask({ audioBase64: b64 });
   }, [ask]);
 
   useEffect(() => {

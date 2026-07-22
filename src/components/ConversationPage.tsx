@@ -1216,8 +1216,8 @@ export default function ConversationPage() {
         // the viewport on a short window.
         <div className="flex flex-col md:flex-row items-stretch w-[92%] max-w-[1100px] h-[680px] max-h-full relative bg-slate-50/95 border border-border rounded-[32px] p-4 md:p-5 gap-4 md:gap-5 shadow-[0_25px_60px_rgba(8,47,62,0.15)] z-10 animate-chat-in" dir="rtl">
           {/* Sidebar — your data as it is collected. Nothing here is invented. */}
-          <aside className="w-full md:w-[280px] flex flex-col text-right justify-between shrink-0 animate-chat-panel chat-panel-delay-1">
-            <div>
+          <aside className="w-full md:w-[280px] flex flex-col text-right shrink-0 animate-chat-panel chat-panel-delay-1 min-h-0 overflow-hidden">
+            <div className="flex-1 min-h-0 overflow-y-auto pr-0.5 [&::-webkit-scrollbar]:w-1.5 [&::-webkit-scrollbar-track]:rounded-full [&::-webkit-scrollbar-track]:bg-transparent [&::-webkit-scrollbar-thumb]:rounded-full [&::-webkit-scrollbar-thumb]:bg-border hover:[&::-webkit-scrollbar-thumb]:bg-navy/30">
               <div className="flex items-center gap-3.5 mb-5 justify-start">
                 <img src="/sama.svg" className="w-[130px] h-auto object-contain shrink-0" alt="SAMA logo" />
                 <div className="border-r border-border/80 pr-3.5 py-0.5 text-right">
@@ -1411,7 +1411,7 @@ export default function ConversationPage() {
           </aside>
 
           {/* Chat */}
-          <div className="flex-1 flex flex-col min-w-0 bg-white rounded-[24px] border border-border/85 shadow-[0_15px_40px_rgba(8,47,62,0.08)] overflow-hidden animate-chat-panel chat-panel-delay-2">
+          <div className="flex-1 min-h-0 flex flex-col min-w-0 bg-white rounded-[24px] border border-border/85 shadow-[0_15px_40px_rgba(8,47,62,0.08)] overflow-hidden animate-chat-panel chat-panel-delay-2">
             <header className="flex items-center justify-between gap-4 border-b border-border/60 px-5 py-4 bg-white shrink-0">
               <div className="flex items-center gap-3">
                 <div className="w-9 h-9 rounded-full bg-navy flex items-center justify-center shrink-0">

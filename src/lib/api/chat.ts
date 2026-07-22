@@ -73,3 +73,12 @@ export function uploadOffer(file: File, signal?: AbortSignal): Promise<{ offer: 
     signal,
   });
 }
+
+export function emailReport(email?: string, signal?: AbortSignal): Promise<{ success: boolean; email: string }> {
+  return request<{ success: boolean; email: string }>("/chat/email-report", {
+    method: "POST",
+    body: email ? { email } : {},
+    auth: true,
+    signal,
+  });
+}

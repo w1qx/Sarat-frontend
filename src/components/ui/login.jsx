@@ -142,6 +142,9 @@ export const LoginPage = ({
       // Verifying IS the signup: there is no separate register endpoint, which is why the
       // PDPL consent has to ride along on the first-ever verify.
       const { profile, isNewUser } = await verifyOtp(email.trim().toLowerCase(), otpCode, pdplConsent);
+      if (typeof window !== 'undefined') {
+        window.localStorage.setItem("suraa_user_email", email.trim().toLowerCase());
+      }
       toast.success(isNewUser ? "تم إنشاء حسابك" : "تم تسجيل الدخول", `مرحباً بك، ${profile.email}`);
       onLoginSuccess?.(profile, isNewUser);
     } catch (err) {

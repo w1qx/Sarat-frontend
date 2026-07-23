@@ -10,7 +10,6 @@ import { useAppStore } from "@/store/useAppStore";
 import { toast } from "@/lib/toast";
 import type { SimulationPreview } from "./finance";
 import HealthGauge from "./HealthGauge";
-import ApplicationsSection from "./ApplicationsSection";
 import PastAnalysesSection from "./PastAnalysesSection";
 import ScenarioDrawer from "./ScenarioDrawer";
 
@@ -139,7 +138,7 @@ export default function DashboardScreen() {
         <div>
           <h1 className="text-2xl sm:text-[32px] leading-snug font-bold text-navy mb-2">لوحتك المالية</h1>
           <p className="text-text-secondary leading-relaxed max-w-xl">
-            وضعك المالي الحالي، وطلبات التمويل التي قدّمتها، وتحليلاتك السابقة — في مكان واحد.
+            وضعك المالي الحالي، وتحليلاتك السابقة لسيناريوهات التمويل — في مكان واحد.
           </p>
         </div>
         <div className="flex flex-col sm:flex-row gap-2.5 shrink-0">
@@ -218,9 +217,6 @@ export default function DashboardScreen() {
             )}
           </div>
           <div className="animate-fade-in-up anim-delay-1">
-            <ApplicationsSection applications={[...submittedApplications, ...data.applications]} />
-          </div>
-          <div className="animate-fade-in-up anim-delay-2">
             <PastAnalysesSection analyses={scenarios} onOpen={openScenario} />
           </div>
         </div>

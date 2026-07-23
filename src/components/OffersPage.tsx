@@ -194,6 +194,29 @@ export default function OffersPage() {
 
         {!input ? (
           <EmptyState onStart={() => setStep(1)} />
+        ) : !offer ? (
+          <div className="bg-white rounded-[15px] border border-dashed border-border p-8 text-center py-16 space-y-4 animate-fade-in-up">
+            <div className="mx-auto w-16 h-16 rounded-full bg-warm-bg flex items-center justify-center text-text-secondary">
+              <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" />
+                <polyline points="14 2 14 8 20 8" />
+                <line x1="9" y1="15" x2="15" y2="15" />
+                <line x1="12" y1="12" x2="12" y2="18" />
+              </svg>
+            </div>
+            <div className="space-y-2">
+              <h3 className="text-base font-bold text-navy">لم يتم إرفاق أي ملف تمويلي</h3>
+              <p className="text-xs text-text-secondary leading-relaxed max-w-md mx-auto">
+                لم نجد أي عرض تمويلي مرفق في المحادثة. يرجى تصوير أو إرفاق ملف عرض التمويل الذي حصلت عليه في الشات أولاً، وسنقوم بمطابقته وتحليله لك هنا.
+              </p>
+            </div>
+            <button
+              onClick={() => router.push("/advisor")}
+              className="inline-flex items-center justify-center bg-orange hover:bg-orange-hover text-white font-semibold px-6 py-3 rounded-full text-sm transition-colors cursor-pointer"
+            >
+              الذهاب للمحادثة لإرفاق العرض
+            </button>
+          </div>
         ) : error ? (
           <div role="alert" className="rounded-[15px] border border-danger/30 bg-danger-bg p-6 text-center">
             <p className="text-sm font-semibold text-danger mb-1">تعذّر تحميل العروض</p>

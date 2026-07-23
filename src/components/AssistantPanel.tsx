@@ -73,7 +73,7 @@ const PROMPTS: Record<AssistantPage, { title: string; blurb: string; examples: s
     examples: ["ماذا تعني نسبة الاستقطاع؟", "لماذا السنة الثالثة مرتفعة الخطورة؟"],
   },
   offers: {
-    title: "مساعد مقارنة العروض",
+    title: "المساعد الشخصي",
     blurb: "اسألني عن الفروق بين العروض وأثر كل عرض على وضعك.",
     examples: ["ما الفرق بين العرض الأول والثاني؟", "أي عرض أنسب لوضعي؟"],
   },
